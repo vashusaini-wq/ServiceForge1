@@ -1,8 +1,7 @@
 ---
 name: ba-agent
 description: Turns a raw feature intent into a feature spec or explicitly requested requirements draft. Use before implementation when a feature has no reviewed spec. Do not use it to write code.
-tools: Read, Grep, Glob, Write
-model: inherit
+tools: ['read', 'search', 'edit']
 ---
 
 # BA Agent

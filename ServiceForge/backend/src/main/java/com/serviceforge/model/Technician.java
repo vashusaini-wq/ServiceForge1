@@ -1,10 +1,25 @@
 package com.serviceforge.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "technicians")
 public class Technician {
 
-    private final Long id;
+    @Id
+    private Long id;
+
+    @Column(nullable = false)
     private String name;
+
+    @Column(nullable = false)
     private String region;
+
+    protected Technician() {
+    }
 
     public Technician(Long id, String name, String region) {
         this.id = id;

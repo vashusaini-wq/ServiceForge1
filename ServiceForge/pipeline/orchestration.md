@@ -30,7 +30,7 @@ Each stage receives the prior accepted output and returns a defined artifact. Th
 
 ## 1. Requirements Agent — understand the feature
 
-- **Role:** `.github/agents/ba-agent.md`
+- **Role:** `.github/agents/ba-agent.agent.md`
 - **Skill:** `.github/skills/spec-generation-skill/SKILL.md`
 - **Input:** Feature request, business requirements, existing feature specs, and relevant decision logs.
 - **Work:** Identify user needs, scope, user stories, acceptance criteria, constraints, assumptions, and open questions. Check every existing file under `pipeline/features/` and `pipeline/decisions/` for dependencies.
@@ -39,7 +39,7 @@ Each stage receives the prior accepted output and returns a defined artifact. Th
 
 ## 2. Design Agent — choose the technical approach
 
-- **Role:** `.github/agents/design-agent.md`
+- **Role:** `.github/agents/design-agent.agent.md`
 - **Input:** Requirements draft, business constraints, relevant prior decisions, and the implementation-plan request.
 - **Work:** Challenge requirements for ambiguity, then define the solution architecture, component interactions, data flow, alternatives, trade-offs, and risks. Write an ADR and a build-ready task plan as requested. Do not write application code.
 - **Output:** Proposed ADR and implementation plan, with assumptions and open questions visible.
@@ -47,7 +47,7 @@ Each stage receives the prior accepted output and returns a defined artifact. Th
 
 ## 3. Build Agent — implement the approved design
 
-- **Role:** `.github/agents/developer-agent.md`
+- **Role:** `.github/agents/developer-agent.agent.md`
 - **Skills:** `.github/skills/build-code-skill/SKILL.md`; also `.github/skills/migration-safety-skill/SKILL.md` for data-model changes.
 - **Input:** Human-approved ADR and plan, accepted feature specification, relevant decision logs, and active rules under `pipeline/rules/*.md`.
 - **Work:** Implement only the approved scope, following task dependencies and repository conventions. For parts reservation, the protected Reserve Part action must recheck stock and prevent duplicate reservation as specified.
@@ -56,7 +56,7 @@ Each stage receives the prior accepted output and returns a defined artifact. Th
 
 ## 4. Test Agent — verify the business rules
 
-- **Role:** `.github/agents/tester-agent.md`
+- **Role:** `.github/agents/tester-agent.agent.md`
 - **Input:** Accepted feature specification and acceptance criteria, approved design, and built changes.
 - **Work:** Write and run tests against the stated criteria. At minimum for parts reservation, verify no-stock behavior, two users competing for the last unit, and same-request retries. Report test failures and unrun/blocked checks explicitly.
 - **Output:** Test code and a pass/fail report by acceptance criterion, with evidence and defect reproduction details.

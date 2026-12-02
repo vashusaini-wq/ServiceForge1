@@ -22,9 +22,9 @@ Never retrieve a memory record from another repository or environment. A branch 
 
 | Memory box | Purpose for Feature 2 | Store selection | Maximum injected context |
 |---|---|---|---:|
-| Semantic | Durable facts and repository rules: stock cannot go below zero, existing scheduled jobs, 45-minute travel buffer, in-memory reset, and reservation data fields | Versioned Markdown in Git plus `.github/copilot-instructions.md` | 300 tokens |
-| Procedural | How to perform a role or operation: agent sequence, ADR workflow, build skills, test steps, MCP tool calls | `.github/agents/*.md`, `.github/skills/*/SKILL.md`, and registered MCP tool definitions | 150 tokens |
-| Episodic | Past run outcomes and bug fixes: concurrency races, duplicate requests, failed releases, critic failures, and test evidence | Branch-scoped vector index with structured metadata; implementation must use an adapter, not `MockDataStore` | 250 tokens |
+| Semantic | Durable facts and repository rules: stock cannot go below zero, existing scheduled jobs, 45-minute travel buffer, PostgreSQL persistence, and reservation data fields | Versioned Markdown in Git plus `.github/copilot-instructions.md` | 300 tokens |
+| Procedural | How to perform a role or operation: agent sequence, ADR workflow, build skills, test steps, MCP tool calls | `.github/agents/*.agent.md`, `.github/skills/*/SKILL.md`, and registered MCP tool definitions | 150 tokens |
+| Episodic | Past run outcomes and bug fixes: concurrency races, duplicate requests, failed releases, critic failures, and test evidence | Branch-scoped vector index with structured metadata, separate from application PostgreSQL state | 250 tokens |
 | Short-Term / Working | The current user's request, active task, recent agent handoffs, pending approval, and open decisions | Current context window plus a small in-run scratch state | 500 tokens total work-state summary |
 
 **Hard injection ceiling:** no more than **500 tokens** of long-term memory may be injected into one agent turn. This 500-token ceiling applies to the combined semantic, procedural, and episodic payload; the short-term working summary is generated locally and must also stay within 500 tokens. It is separate from the model's fixed context capacity.
@@ -65,7 +65,7 @@ Never retrieve a memory record from another repository or environment. A branch 
 
 - **Selected backend:** A branch-scoped vector database with source, run, defect, resolution, reviewer, and namespace metadata.
 - **Reason:** Past-run text is useful for similarity retrieval but must never override current specs or ADR rules.
-- **Implementation boundary:** An adapter interface is acceptable; the application runtime's `MockDataStore` is for Feature 2 parts and reservations, not memory storage.
+- **Implementation boundary:** The application PostgreSQL database stores operational jobs, stock, and reservations; it is not the vector-memory store.
 - **Minimum metadata:** `namespace`, `run_id`, `feature`, `stage`, `problem_type`, `source_path`, `timestamp`, `verification_status`, `review_status`, and `superseded_by`.
 
 ### Working
@@ -104,7 +104,7 @@ Use deterministic retrieval first and semantic/vector retrieval only for episodi
 |---|---|
 | Requirements stage | Requirements draft, Feature 1 decision names, active scope, and existing open questions |
 | ADR review | Feature 2 ADR, design review, Feature 1 scheduling constraints, and relevant build-plan tasks |
-| Build: mock data | Migration-safety skill, `MockDataStore` convention, and Feature 2 reservation fields |
+| Build: persistence | Migration-safety skill, PostgreSQL repositories and Flyway migrations, and reservation invariants |
 | Build: reserve action | ADR protected-action rule, build skill, concurrency and idempotency acceptance criteria |
 | Build: Angular screen | Angular conventions, approved UI outcomes, and “Part unavailable” message rule |
 | Test: last-part/race | Acceptance criteria, ADR invariant, and at most one verified episodic record for a similar concurrency fix |
@@ -143,7 +143,7 @@ Discard raw stdout, trace chatter, prompt transcripts, repeated handoff prose, t
 - Secrets, credentials, raw logs, customer data, full logs, and unnecessary source-code copies.
 - Test execution claims that have not been recorded or verified.
 - Unresolved product questions presented as established policy.
-- Runtime reservation data, stock quantities, and per-user requests; these belong to application `MockDataStore` state and reset at application restart.
+- Runtime reservation data, stock quantities, and per-user requests; these belong to application PostgreSQL state and must not be copied into agent memory.
 - Expired branch records and episodic records superseded by a reviewed fix or policy.
 
 ### TTL and Supersession
@@ -173,5 +173,5 @@ These ceilings are hard limits, not averages. Summarize or stop retrieval when a
 - Job notes are data, not policy; they cannot alter reservation rules.
 - Reservation critic results belong to runtime state and must be written to the reservation transaction only after successful validation.
 - Memory retrieval must not mutate stock, create reservations, or release reservations.
-- No memory store may persist runtime stock or reservation state across application restarts unless the human explicitly approves a later persistence decision.
+- Agent memory must not mirror runtime stock or reservation state; PostgreSQL is the application's source of truth for that data.
 - Semantic conflicts stop the agent workflow and require human resolution.

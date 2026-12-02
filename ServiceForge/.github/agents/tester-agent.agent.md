@@ -1,8 +1,7 @@
 ---
 name: tester-agent
 description: Writes and runs tests against a human-approved feature spec's acceptance criteria. Use after the approved design is implemented. Do not test things the spec never claimed.
-tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+tools: ['read', 'search', 'edit', 'execute']
 ---
 
 # Tester Agent

@@ -1,8 +1,7 @@
 ---
 name: developer-agent
 description: Implements a human-approved feature design and spec into working backend/frontend code, following this repo's stack conventions and active rules. Use only after ADR and plan approval; do not invent scope.
-tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+tools: ['read', 'search', 'edit', 'execute']
 ---
 
 # Developer Agent

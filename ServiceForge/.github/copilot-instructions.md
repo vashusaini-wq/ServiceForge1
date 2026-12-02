@@ -16,6 +16,6 @@ Load `.github/skills/build-code-skill/SKILL.md` before writing backend or fronte
 
 ## Conventions to always respect
 
-- No real database — mock/in-memory data only (`MockDataStore` on the backend).
+- PostgreSQL is the backend source of truth; evolve its schema with Flyway migrations and use Spring Data repositories. Never connect the frontend or MCP client directly to PostgreSQL.
 - Constructor injection only on the backend; no HTTP calls inside Angular components, always through a service.
 - Every feature has exactly one spec file under `pipeline/features/`, never merged with another feature's spec.

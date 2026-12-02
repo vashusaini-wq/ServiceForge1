@@ -95,8 +95,8 @@ Measured by acceptance tests, not production telemetry:
 - Requests use positive whole-number quantities. No unit conversion or fractional stock is specified.
 - Available stock is on-hand stock minus active reservations.
 - Eligibility means an existing job with status `SCHEDULED`, matching Feature 1's existing job model.
-- The repository uses seeded in-memory mock data; stock persistence across application restarts is not a requirement here.
+- **Historical assumption (superseded):** the repository originally used seeded in-memory mock data, and stock reset on restart. `pipeline/decisions/postgresql-persistence.md` later approved PostgreSQL persistence; this does not change the reservation acceptance criteria.
 - Reservation release, expiry, and automatic release on job completion or cancellation are unspecified and remain outside this feature.
 - Identical duplicate-submission behavior is unspecified; it must not violate the no-overselling criterion.
 
-> **Human review annotation:** The in-memory stock assumption follows the repository's existing no-database convention; seed catalog and quantities remain implementation fixtures rather than business policy.
+> **Later decision:** PostgreSQL persistence is approved in `pipeline/decisions/postgresql-persistence.md`. Starter seed catalog and quantities remain implementation fixtures rather than business policy.

@@ -1,8 +1,7 @@
 ---
 name: design-agent
 description: Turns an accepted feature requirements draft into a challenged architecture and implementation plan. Use after the requirements agent and before human approval; do not write application code.
-tools: Read, Grep, Glob, Write
-model: inherit
+tools: ['read', 'search', 'edit']
 ---
 
 # Design Agent

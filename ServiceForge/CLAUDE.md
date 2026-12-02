@@ -28,7 +28,7 @@ Skills live under `.github/skills/<skill-name>/SKILL.md` and are loaded when rel
 
 - `build-code-skill` — backend + frontend stack conventions for this repo.
 - `spec-generation-skill` — how the BA agent turns intent into a feature spec.
-- `migration-safety-skill` — how to evolve the mock data model without breaking existing consumers (there is no real database, but the same discipline applies to the in-memory model).
+- `migration-safety-skill` — how to evolve persisted entities and Flyway schema migrations without breaking existing records or API consumers.
 
 ## Memory note for this repo
 

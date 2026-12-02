@@ -6,12 +6,15 @@ This file is the entry point any coding agent (Claude Code, GitHub Copilot, Code
 
 **ServiceForge** is a Field Service Management platform: work orders, technician scheduling, parts inventory, a customer portal, SLA tracking, mobile dispatch. This boilerplate ships with **Feature 1 — Technician Availability Calendar** already built, as the worked reference for everything built on top of it.
 
-- **Backend:** Java 17, Spring Boot 3, in-memory mock data (no real database — this is a training boilerplate, not a production system).
+- **Backend:** Java 17, Spring Boot 3, PostgreSQL persistence through Spring Data JPA and Flyway.
 - **Frontend:** Angular, calling the backend REST API, mock data end to end.
 
 ## How to run it
 
 ```bash
+# Start PostgreSQL (from the repository root)
+docker compose up -d postgres
+
 # Backend (from /backend)
 mvn spring-boot:run          # serves http://localhost:8080
 
@@ -40,7 +43,8 @@ npm start                    # serves http://localhost:4200
 
 - **Backend (Java/Spring Boot):** package-by-layer (`model`, `data`, `service`, `controller`, `dto`); constructor injection, no field injection; REST endpoints return `ResponseEntity<T>`; validation errors return `400` with an `ApiError` body; not-found returns `404` with an `ApiError` body.
 - **Frontend (Angular):** one component per screen area under `src/app/`; HTTP calls isolated in `services/`; no business logic in components — components render and delegate.
-- **Both:** no real database, no external services — mock/in-memory data only, seeded at startup. Do not introduce a database dependency without an explicit decision recorded in `pipeline/decisions/`.
+- **Backend persistence:** PostgreSQL is the source of truth. Use JPA repositories and versioned Flyway migrations; do not reintroduce `MockDataStore` or use Hibernate schema auto-update. Local Compose credentials are for development only.
+- **Frontend:** call the backend REST API; do not connect directly to PostgreSQL.
 
 ## Cross-tool notes
 

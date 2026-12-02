@@ -1,8 +1,7 @@
 ---
 name: bugfix-agent
 description: Reproduces and fixes confirmed defects with regression tests, preserving documented product decisions and reviewing the change before acceptance.
-tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+tools: ['read', 'search', 'edit', 'execute']
 ---
 
 # Bugfix Agent
