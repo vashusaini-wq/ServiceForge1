@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -261,6 +260,7 @@ server.registerTool(
       sku: z.string().trim().min(1),
       quantity: z.number().int().min(1),
       confirmed: z.literal(true).describe("Set true only after explicit human confirmation."),
+      requestId: z.string().trim().min(1).describe("Stable proposal request ID supplied by the chat backend."),
     },
     outputSchema: z.object({
       jobId: z.string(),
@@ -270,7 +270,7 @@ server.registerTool(
     }),
     annotations: { readOnlyHint: false, destructiveHint: true },
   },
-  async ({ jobId, sku, quantity }) => {
+  async ({ jobId, sku, quantity, requestId }) => {
     try {
       const reservation = await serviceforge<{
         jobId: number;
@@ -284,7 +284,7 @@ server.registerTool(
           partId: sku,
           quantity,
           userId: "dispatcher",
-          requestId: randomUUID(),
+          requestId,
         }),
       });
       return result({

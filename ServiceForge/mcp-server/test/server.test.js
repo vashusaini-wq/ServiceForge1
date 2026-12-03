@@ -132,6 +132,7 @@ test("stdio MCP exposes only the dispatcher tools, resources, and prompt", async
     "sku",
     "quantity",
     "confirmed",
+    "requestId",
   ]);
 
   const resources = await client.listResources();
@@ -173,24 +174,27 @@ test("stdio MCP exposes only the dispatcher tools, resources, and prompt", async
 
   const unconfirmed = await client.callTool({
     name: "reserve_part_for_job",
-    arguments: { jobId: "1", sku: "P-100", quantity: 1, confirmed: false },
+    arguments: { jobId: "1", sku: "P-100", quantity: 1, confirmed: false, requestId: "proposal-test-1" },
   });
   assert.equal(unconfirmed.isError, true);
   assert.equal(backend.requests.some(({ method }) => method === "POST"), false);
 
   const invalidQuantity = await client.callTool({
     name: "reserve_part_for_job",
-    arguments: { jobId: "1", sku: "P-100", quantity: 0, confirmed: true },
+    arguments: { jobId: "1", sku: "P-100", quantity: 0, confirmed: true, requestId: "proposal-test-2" },
   });
   assert.equal(invalidQuantity.isError, true);
   assert.equal(backend.requests.some(({ method }) => method === "POST"), false);
 
   const reservation = await client.callTool({
     name: "reserve_part_for_job",
-    arguments: { jobId: "1", sku: "P-100", quantity: 1, confirmed: true },
+    arguments: { jobId: "1", sku: "P-100", quantity: 1, confirmed: true, requestId: "proposal-test-3" },
   });
   assert.equal(reservation.structuredContent.status, "ACTIVE");
   assert.equal(reservation.structuredContent.sku, "P-100");
+  const stableReservationRequest = backend.requests
+    .filter(({ method, url }) => method === "POST" && url === "/api/jobs/1/reservations");
+  assert.equal(stableReservationRequest.length, 1);
 
   const briefAfterReservation = await client.readResource({
     uri: "serviceforge://session/dispatch-brief",
@@ -205,7 +209,7 @@ test("stdio MCP exposes only the dispatcher tools, resources, and prompt", async
 
   const shortage = await client.callTool({
     name: "reserve_part_for_job",
-    arguments: { jobId: "1", sku: "P-100", quantity: 1, confirmed: true },
+    arguments: { jobId: "1", sku: "P-100", quantity: 1, confirmed: true, requestId: "proposal-test-4" },
   });
   assert.equal(shortage.isError, true);
   assert.match(shortage.content[0].text, /Insufficient stock for P-100: requested 1, available 0/);

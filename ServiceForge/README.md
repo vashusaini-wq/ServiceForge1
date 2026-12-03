@@ -39,6 +39,28 @@ npm start
 ```
 Runs on `http://localhost:4200` and calls the backend above.
 
+### Dispatch chat
+
+The Angular app includes a dispatch chat for technician availability, part stock, and confirmed part reservations. Chat requires a trusted internal deployment and a private OpenAI-compatible chat-completions endpoint with tool calling. Configure these variables on the backend; never put the endpoint key in Angular:
+
+```powershell
+$env:CHAT_COMPLETIONS_URL = "https://your-internal-endpoint/v1/chat/completions"
+$env:CHAT_MODEL = "your-configured-model"
+$env:CHAT_API_KEY = "your-server-side-secret"
+```
+
+Build the MCP server before starting the backend so its stdio client can launch the generated entry point:
+
+```powershell
+cd mcp-server
+npm install
+npm run build
+cd ..\backend
+mvn spring-boot:run
+```
+
+Optional backend settings are `CHAT_TIMEOUT_SECONDS` (default `30`), `MCP_TIMEOUT_SECONDS` (default `15`), `MCP_COMMAND` (default `node`), and `MCP_SERVER_PATH` (default `../mcp-server/dist/index.js`, relative to the backend working directory). The MCP process calls the backend at `http://localhost:8080` by default; set `SERVICEFORGE_BASE_URL` if it runs elsewhere. Reservations require an explicit confirmation and pending proposals expire after 10 minutes.
+
 ### Local MCP server
 
 The local MCP client exposes focused job, technician-availability, stock-check, and explicit-confirmation reservation tools:

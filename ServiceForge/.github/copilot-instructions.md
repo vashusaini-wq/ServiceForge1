@@ -10,6 +10,8 @@ Any "develop this feature: `<intent>`" request must follow `pipeline/orchestrati
 
 The Requirements (BA), Design, Build (Developer), Test, and Bugfix roles are defined under `.github/agents/*.md`. Read and follow the relevant role file. Reusable prompt files for Requirements, Design, Build, and Test are under `.github/prompts/`.
 
+The support-ticket refund workflow is defined by `.github/agents/support-ticket-refund.agent.md`; it must read `pipeline/rules/refund-agent-guardrails.md` for every ticket and use `.github/agents/refund-critic.agent.md` before any payout.
+
 ## Skills
 
 Load `.github/skills/build-code-skill/SKILL.md` before writing backend or frontend code — it has the package layout, DI style, REST conventions, and Angular conventions this repo expects. `.github/skills/spec-generation-skill/SKILL.md` and `.github/skills/migration-safety-skill/SKILL.md` apply to the BA role and to data-model changes respectively.
