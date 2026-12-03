@@ -1,0 +1,12 @@
+.chat-panel { max-width: 800px; margin: 0 auto 2rem; padding: 1rem; border: 1px solid #ccd; }
+.messages { max-height: 420px; overflow-y: auto; }
+.message { margin: .75rem 0; padding: .75rem; background: #f5f7fa; }
+.message.user { background: #edf7ff; }
+pre { white-space: pre-wrap; }
+.proposal { border: 1px solid #888; padding: .75rem; background: #fffbe8; }
+dl { display:grid; grid-template-columns: 100px 1fr; }
+dt { font-weight:700; } dd { margin:0; }
+button { margin-right:.5rem; }
+.error, .expired { color:#b00020; }
+form { display:flex; gap:.5rem; align-items:center; }
+form input { flex:1; min-width: 8rem; }
