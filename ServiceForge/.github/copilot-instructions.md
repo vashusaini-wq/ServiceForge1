@@ -12,7 +12,9 @@ The Requirements (BA), Design, Build (Developer), Test, and Bugfix roles are def
 
 The support-ticket refund workflow is defined by `.github/agents/support-ticket-refund.agent.md`; it must read `pipeline/rules/refund-agent-guardrails.md` for every ticket and use `.github/agents/refund-critic.agent.md` before any payout.
 
-The code review standard is `.github/instructions/review-checklist.instructions.md`. The review agent must apply it to every generated-code review; a review is incomplete while any applicable check is unresolved or marked blocked.
+The code review standard is `.github/instructions/review-checklist.instructions.md`. The review agent must apply it to every generated-code review; a review is incomplete while any applicable check is unresolved or marked Needs Human Decision.
+
+After QA and before any PR, explicitly invoke `.github/agents/review-agent.agent.md` and persist its returned report to `docs/reviews/[story-id]-review.md`. Do not rely on automatic delegation or skip this gate.
 
 ## Skills
 
