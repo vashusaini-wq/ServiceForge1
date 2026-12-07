@@ -46,7 +46,7 @@ public class ReservationController {
             Reservation reservation = partsReservationService.reserve(
                     jobId,
                     request.getPartId(),
-                    request.getQuantity(),
+                    request.getQuantity().intValueExact(),
                     request.getUserId(),
                     request.getRequestId());
             return ResponseEntity.status(201).body(reservation);

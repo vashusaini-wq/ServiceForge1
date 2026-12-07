@@ -12,6 +12,8 @@ The Requirements (BA), Design, Build (Developer), Test, and Bugfix roles are def
 
 The support-ticket refund workflow is defined by `.github/agents/support-ticket-refund.agent.md`; it must read `pipeline/rules/refund-agent-guardrails.md` for every ticket and use `.github/agents/refund-critic.agent.md` before any payout.
 
+The code review standard is `.github/instructions/review-checklist.instructions.md`. The review agent must apply it to every generated-code review; a review is incomplete while any applicable check is unresolved or marked blocked.
+
 ## Skills
 
 Load `.github/skills/build-code-skill/SKILL.md` before writing backend or frontend code — it has the package layout, DI style, REST conventions, and Angular conventions this repo expects. `.github/skills/spec-generation-skill/SKILL.md` and `.github/skills/migration-safety-skill/SKILL.md` apply to the BA role and to data-model changes respectively.

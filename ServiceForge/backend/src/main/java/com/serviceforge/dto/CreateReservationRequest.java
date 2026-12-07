@@ -1,15 +1,23 @@
 package com.serviceforge.dto;
 
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+import java.math.BigDecimal;
 
 public class CreateReservationRequest {
 
     @NotBlank
     private String partId;
 
+    @NotNull
     @Min(1)
-    private int quantity;
+    @Max(Integer.MAX_VALUE)
+    @Digits(integer = 10, fraction = 0)
+    private BigDecimal quantity;
 
     @NotBlank
     private String userId;
@@ -25,11 +33,11 @@ public class CreateReservationRequest {
         this.partId = partId;
     }
 
-    public int getQuantity() {
+    public BigDecimal getQuantity() {
         return quantity;
     }
 
-    public void setQuantity(int quantity) {
+    public void setQuantity(BigDecimal quantity) {
         this.quantity = quantity;
     }
 

@@ -91,7 +91,8 @@ public class PartsReservationService {
         int available = availableQuantity(part);
         if (available < quantity) {
             throw new IllegalStateException(
-                    "Part unavailable: requested " + quantity + ", available " + available);
+                    "Part unavailable: requested " + quantity + ", available " + available
+                            + ", short by " + (quantity - available));
         }
 
         final boolean approved;

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -23,6 +24,8 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest
 class PartsReservationServiceTest {
@@ -33,7 +36,7 @@ class PartsReservationServiceTest {
     @Autowired
     private PartRepository parts;
 
-    @Autowired
+    @SpyBean
     private ReservationRepository reservations;
 
     @Autowired
@@ -125,6 +128,20 @@ class PartsReservationServiceTest {
                 () -> inTransaction(
                         () -> unavailableService.reserve(jobId, "P-100", 1, "dispatcher", "unavailable")));
         assertTrue(reservations.findAll().isEmpty());
+    }
+
+    @Test
+    void persistenceFailureLeavesNoReservationAndStockUnchanged() {
+        Long jobId = firstJobId();
+        doAnswer(invocation -> {
+            throw new IllegalStateException("simulated reservation persistence failure");
+        }).when(reservations).save(any(Reservation.class));
+
+        assertThrows(IllegalStateException.class,
+                () -> service.reserve(jobId, "P-100", 1, "dispatcher", "rollback-after-insert"));
+
+        assertEquals(0, reservations.count());
+        assertEquals(1, service.getAvailability("P-100").getAvailableQuantity());
     }
 
     @Test
