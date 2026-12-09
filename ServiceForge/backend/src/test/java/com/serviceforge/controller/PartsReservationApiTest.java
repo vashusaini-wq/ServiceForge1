@@ -10,6 +10,7 @@ import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Part;
 import com.serviceforge.model.Reservation;
+import com.serviceforge.model.ReservationStatus;
 import com.serviceforge.dto.ReservationLineResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+
+import java.util.List;
 
 import java.util.Map;
 import java.util.Arrays;
@@ -193,6 +196,92 @@ class PartsReservationApiTest {
         Reservation persisted = reservations.findAll().get(0);
         assertEquals(stockedPartId, persisted.getPartId());
         assertEquals(1, persisted.getQuantity());
+    }
+
+    @Test
+    void batchWithDuplicatePartLinesChecksStockPerLine() {
+        Job job = jobs.findAll().get(0);
+        String partId = "API-DUP-" + UUID.randomUUID();
+        parts.saveAndFlush(new Part(partId, "Duplicate line test part", 3));
+        String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations/batch";
+        String request = """
+                {"lines":[
+                  {"partId":"%s","quantity":2,"requestId":"dup-first-%s"},
+                  {"partId":"%s","quantity":2,"requestId":"dup-second-%s"}
+                ]}
+                """.formatted(partId, UUID.randomUUID(), partId, UUID.randomUUID());
+
+        ResponseEntity<BatchReservationResponse> response = restTemplate.postForEntity(
+                url, requestEntity(request), BatchReservationResponse.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("RESERVED", response.getBody().getLines().get(0).getOutcome());
+        assertEquals("SHORT", response.getBody().getLines().get(1).getOutcome());
+        assertEquals(1, reservations.findByPartIdAndStatus(partId, ReservationStatus.ACTIVE).size());
+        assertEquals(2, reservations.findByPartIdAndStatus(partId, ReservationStatus.ACTIVE).get(0).getQuantity());
+    }
+
+    @Test
+    void batchRejectsOversizeLineListBeforeAnyWrite() {
+        Job job = jobs.findAll().get(0);
+        String partId = "API-OVERSIZE-" + UUID.randomUUID();
+        parts.saveAndFlush(new Part(partId, "Oversize batch test part", 100));
+        String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations/batch";
+        StringBuilder lines = new StringBuilder();
+        for (int index = 0; index < 21; index++) {
+            if (index > 0) {
+                lines.append(',');
+            }
+            lines.append("{\"partId\":\"%s\",\"quantity\":1,\"requestId\":\"oversize-%s\"}"
+                    .formatted(partId, UUID.randomUUID()));
+        }
+
+        ResponseEntity<String> response = restTemplate.postForEntity(
+                url, requestEntity("{\"lines\":[" + lines + "]}"), String.class);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals(0, reservations.findByPartIdAndStatus(partId, ReservationStatus.ACTIVE).size());
+    }
+
+    @Test
+    void batchRejectsDuplicateRequestIdWithinOneBatchBeforeAnyWrite() {
+        Job job = jobs.findAll().get(0);
+        String partId = "API-DUPREQ-" + UUID.randomUUID();
+        parts.saveAndFlush(new Part(partId, "Duplicate request id test part", 5));
+        String sharedRequestId = "dupreq-" + UUID.randomUUID();
+        String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations/batch";
+        String request = """
+                {"lines":[
+                  {"partId":"%s","quantity":1,"requestId":"%s"},
+                  {"partId":"%s","quantity":1,"requestId":"%s"}
+                ]}
+                """.formatted(partId, sharedRequestId, partId, sharedRequestId);
+
+        ResponseEntity<String> response = restTemplate.postForEntity(url, requestEntity(request), String.class);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals(0, reservations.findByPartIdAndStatus(partId, ReservationStatus.ACTIVE).size());
+    }
+
+    @Test
+    void batchRejectsZeroAndNegativeQuantitiesBeforeAnyWrite() {
+        Job job = jobs.findAll().get(0);
+        String partId = "API-ZERO-" + UUID.randomUUID();
+        parts.saveAndFlush(new Part(partId, "Zero quantity batch test part", 5));
+        String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations/batch";
+
+        for (String quantity : List.of("0", "-1")) {
+            String request = """
+                    {"lines":[{"partId":"%s","quantity":%s,"requestId":"zero-%s"}]}
+                    """.formatted(partId, quantity, UUID.randomUUID());
+
+            ResponseEntity<String> response = restTemplate.postForEntity(
+                    url, requestEntity(request), String.class);
+
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "quantity " + quantity);
+        }
+        assertEquals(0, reservations.findByPartIdAndStatus(partId, ReservationStatus.ACTIVE).size());
     }
 
     @Test

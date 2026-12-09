@@ -4,8 +4,8 @@ import com.serviceforge.data.JobRepository;
 import com.serviceforge.data.PartRepository;
 import com.serviceforge.data.ReservationRepository;
 import com.serviceforge.data.TechnicianRepository;
-import com.serviceforge.dto.PartAvailability;
 import com.serviceforge.dto.BatchReservationLineRequest;
+import com.serviceforge.dto.PartAvailability;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Part;
@@ -151,6 +151,21 @@ class PartsReservationServiceUnitTest {
 
         assertThrows(InvalidReservationRequestException.class,
                 () -> service.reserve(JOB_ID, PART_ID, 1, "cancelled"));
+
+        verify(parts, never()).findByIdForUpdate(anyString());
+        verify(reservations, never()).save(any(Reservation.class));
+    }
+
+    @Test
+    void batchAgainstNonScheduledJobIsRejectedWithoutWrites() {
+        when(jobs.findById(JOB_ID)).thenReturn(Optional.of(scheduledJob(JOB_ID, 1L, JobStatus.CANCELLED)));
+        BatchReservationLineRequest line = new BatchReservationLineRequest();
+        line.setPartId(PART_ID);
+        line.setQuantity(java.math.BigDecimal.ONE);
+        line.setRequestId("batch-cancelled");
+
+        assertThrows(InvalidReservationRequestException.class,
+                () -> service.reserveBatch(JOB_ID, List.of(line)));
 
         verify(parts, never()).findByIdForUpdate(anyString());
         verify(reservations, never()).save(any(Reservation.class));

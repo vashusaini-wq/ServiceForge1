@@ -1,5 +1,9 @@
 # Build journal
 
+## Feature 2 reservation concurrency
+
+For one-unit stock, parts reservations use pessimistic row locks for deterministic part-ID ordering and a unique request ID for retry safety. Independent mixed-batch outcomes are evaluated inside one transaction, while infrastructure failures roll back earlier successful lines. Real PostgreSQL concurrency evidence is required for no-overselling claims; H2 coverage alone is not sufficient for row-lock behavior.
+
 ## Technician overlap-booking exercise
 
 The confirmed defect was that two jobs for one technician with different start times could be silently accepted even when their booking windows overlapped. The production fix is in commit `d5331e6`; it compares half-open reserved intervals and uses `TRAVEL_BUFFER_MINUTES`.

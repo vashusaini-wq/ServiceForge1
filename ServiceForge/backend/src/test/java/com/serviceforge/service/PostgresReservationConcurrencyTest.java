@@ -1,5 +1,7 @@
 package com.serviceforge.service;
 
+import com.serviceforge.dto.BatchReservationLineRequest;
+import com.serviceforge.dto.BatchReservationResponse;
 import com.serviceforge.data.JobRepository;
 import com.serviceforge.data.PartRepository;
 import com.serviceforge.data.ReservationRepository;
@@ -17,6 +19,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ActiveProfiles;
 
 import javax.sql.DataSource;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -135,6 +138,141 @@ class PostgresReservationConcurrencyTest {
             assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS),
                     "reservation worker threads should terminate");
         }
+    }
+
+    @Test
+    void concurrentBatchRequestsCannotReserveTheSameLastUnitOnPostgres() throws Exception {
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            for (int iteration = 0; iteration < ITERATIONS; iteration++) {
+                reservations.deleteAll(reservations.findByPartIdAndStatus(
+                        partId, ReservationStatus.ACTIVE));
+                reservations.flush();
+                String firstRequestId = "pg-batch-" + partId + "-" + iteration + "-a";
+                String secondRequestId = "pg-batch-" + partId + "-" + iteration + "-b";
+
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+                Future<String> first = workers.submit(() -> tryBatch(
+                        firstJobId, firstRequestId, ready, start));
+                Future<String> second = workers.submit(() -> tryBatch(
+                        secondJobId, secondRequestId, ready, start));
+
+                assertTrue(ready.await(10, TimeUnit.SECONDS),
+                        "both PostgreSQL batch transactions must be ready");
+                start.countDown();
+                List<String> outcomes = List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS));
+
+                assertEquals(1L, outcomes.stream().filter("RESERVED"::equals).count(),
+                        "exactly one batch must reserve the last unit");
+                assertEquals(1L, outcomes.stream().filter("SHORT"::equals).count(),
+                        "the losing batch must report the line as SHORT");
+                List<Reservation> active = reservations.findByPartIdAndStatus(
+                        partId, ReservationStatus.ACTIVE);
+                assertEquals(1, active.size(), "exactly one active unit must be persisted");
+                assertEquals(0, service.getAvailability(partId).getAvailableQuantity(),
+                        "final available quantity must be zero");
+            }
+        } finally {
+            workers.shutdownNow();
+            assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS),
+                    "batch worker threads should terminate");
+        }
+    }
+
+    @Test
+    void crossBatchRaceOnSameRequestIdDifferentPartsRetriesAndDetectsConflict() throws Exception {
+        String secondPartId = "PART-CROSS-BATCH-" + UUID.randomUUID();
+        Part secondPart = new Part(secondPartId, "Cross-batch part", 1);
+        parts.save(secondPart);
+        parts.flush();
+
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            for (int iteration = 0; iteration < ITERATIONS; iteration++) {
+                // Clean up all reservations for both parts
+                reservations.deleteAll(reservations.findByPartIdAndStatus(
+                        partId, ReservationStatus.ACTIVE));
+                reservations.deleteAll(reservations.findByPartIdAndStatus(
+                        secondPartId, ReservationStatus.ACTIVE));
+                // Also delete any reservations with the requestId we're about to use
+                String sharedRequestId = "pg-cross-" + UUID.randomUUID();
+                reservations.findByRequestId(sharedRequestId).ifPresent(reservations::delete);
+                reservations.flush();
+
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+                Future<String> first = workers.submit(() -> tryCrossBatch(
+                        firstJobId, partId, sharedRequestId, ready, start));
+                Future<String> second = workers.submit(() -> tryCrossBatch(
+                        secondJobId, secondPartId, sharedRequestId, ready, start));
+
+                assertTrue(ready.await(10, TimeUnit.SECONDS),
+                        "both cross-batch transactions must be ready");
+                start.countDown();
+                String firstOutcome = first.get(30, TimeUnit.SECONDS);
+                String secondOutcome = second.get(30, TimeUnit.SECONDS);
+
+                // One must succeed, one must conflict (order doesn't matter)
+                assertTrue(
+                        (firstOutcome.equals("RESERVED") && secondOutcome.equals("CONFLICT")) ||
+                        (firstOutcome.equals("CONFLICT") && secondOutcome.equals("RESERVED")),
+                        String.format("iteration %d: expected one RESERVED and one CONFLICT, got %s and %s",
+                                iteration, firstOutcome, secondOutcome));
+
+                List<Reservation> allActive = reservations.findByPartIdAndStatus(
+                        partId, ReservationStatus.ACTIVE);
+                allActive.addAll(reservations.findByPartIdAndStatus(
+                        secondPartId, ReservationStatus.ACTIVE));
+                assertEquals(1, allActive.size(),
+                        String.format("iteration %d: exactly one active reservation must exist", iteration));
+            }
+        } finally {
+            workers.shutdownNow();
+            assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS),
+                    "cross-batch worker threads should terminate");
+        }
+    }
+
+    private String tryCrossBatch(
+            Long jobId,
+            String partIdForThisBatch,
+            String sharedRequestId,
+            CountDownLatch ready,
+            CountDownLatch start) throws InterruptedException {
+        BatchReservationLineRequest line = new BatchReservationLineRequest();
+        line.setPartId(partIdForThisBatch);
+        line.setQuantity(BigDecimal.ONE);
+        line.setRequestId(sharedRequestId);
+        ready.countDown();
+        if (!start.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("timed out waiting for cross-batch start");
+        }
+        try {
+            service.reserveBatch(jobId, List.of(line));
+            return "RESERVED";
+        } catch (IllegalStateException conflict) {
+            if (conflict.getMessage().contains("already associated with a different reservation")) {
+                return "CONFLICT";
+            }
+            throw conflict;
+        }
+    }
+
+    private String tryBatch(
+            Long jobId,
+            String requestId,
+            CountDownLatch ready,
+            CountDownLatch start) throws InterruptedException {
+        BatchReservationLineRequest line = new BatchReservationLineRequest();
+        line.setPartId(partId);
+        line.setQuantity(BigDecimal.ONE);
+        line.setRequestId(requestId);
+        ready.countDown();
+        if (!start.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("timed out waiting for concurrent batch start");
+        }
+        return service.reserveBatch(jobId, List.of(line)).getLines().get(0).getOutcome();
     }
 
     private Outcome tryReserve(

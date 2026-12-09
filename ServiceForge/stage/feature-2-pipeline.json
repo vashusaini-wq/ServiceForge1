@@ -3,8 +3,9 @@
   "feature": "Feature 2 - Parts Reservation",
   "repository": "vashusaini-wq/ServiceForge1",
   "branch": "Feature/ba-decision",
-  "generated_date": "2026-12-08",
-  "state": "review_no_ship",
+  "pr_number": 3,
+  "generated_date": "2026-12-09",
+  "state": "ship_approved",
   "stages": [
     {
       "id": "0-memory-read",
@@ -19,135 +20,127 @@
       "findings": [
         "Feature 2 must preserve Feature 1's 45-minute half-open booking rule without reimplementing it.",
         "PostgreSQL/JPA and Flyway are the approved persistence approach.",
-        "Mixed part lines must be independent: fully stocked lines reserve in full; short lines reserve none.",
-        "The current implementation and existing evidence do not cover every accepted requirement."
+        "Mixed part lines must be independent: fully stocked lines reserve in full; short lines reserve none."
       ]
     },
     {
       "id": "1-requirements",
-      "status": "completed_existing_artifact",
+      "status": "completed",
       "artifact": "pipeline/features/requirements.md",
       "notes": [
-        "The existing artifact is BA-generated and human-reviewed/annotated.",
-        "The canonical feature-2-parts-reservation.md file referenced by the QA plan is absent."
+        "BA-generated and human-reviewed/annotated requirements artifact exists.",
+        "8 acceptance criteria align with Jira EPMINBLJMP-9244."
       ]
     },
     {
       "id": "2-design",
       "status": "approved",
-      "artifacts": [
-        "architecture-adr.md",
-        "design-review.md",
-        "implementation-plan.md"
-      ],
-      "approval_date": "2026-12-08",
+      "artifact": "pipeline/designs/feature-2-parts-reservation.md",
+      "approval_date": "2026-12-09",
       "approved_decisions": [
-        "Job-scoped availability route and batch reservation route; mixed results use per-line outcomes with HTTP 200.",
-        "Invalid input returns 400 ApiError; missing resource returns 404 ApiError; single-line shortage remains 409; infrastructure failure returns 503 ApiError.",
-        "The server assigns the fixed internal dispatcher identity; clients do not supply userId.",
-        "Same request ID and payload returns the original reservation; mismatched payload is rejected.",
-        "One database transaction covers each batch; infrastructure failure rolls back the batch while short lines remain independent."
+        "Job-scoped availability and batch reservation with independent per-line outcomes.",
+        "HTTP 400 for invalid input, 404 for missing resource, 409 for single-line shortage, 503 for infrastructure failure.",
+        "Fixed internal dispatcher identity; clients do not supply userId.",
+        "Request ID idempotency: same payload returns original reservation; mismatch rejected.",
+        "One transaction per batch; infrastructure failure rolls back while short lines remain independent."
       ]
     },
     {
       "id": "design-approval",
       "status": "completed",
-      "required_before": "Build"
+      "approval_date": "2026-12-09"
     },
     {
       "id": "3-build",
       "status": "completed",
       "artifacts": [
         "backend/src/main/java/com/serviceforge/controller/ReservationController.java",
-        "backend/src/main/java/com/serviceforge/controller/ApiExceptionHandler.java",
-        "backend/src/main/java/com/serviceforge/dto/CreateReservationRequest.java",
+        "backend/src/main/java/com/serviceforge/service/PartsReservationService.java",
         "backend/src/main/java/com/serviceforge/dto/BatchReservationRequest.java",
         "backend/src/main/java/com/serviceforge/dto/BatchReservationLineRequest.java",
         "backend/src/main/java/com/serviceforge/dto/BatchReservationResponse.java",
         "backend/src/main/java/com/serviceforge/dto/ReservationLineResult.java",
-        "backend/src/main/java/com/serviceforge/service/PartsReservationService.java",
-        "backend/src/main/java/com/serviceforge/service/ResourceNotFoundException.java",
-        "backend/src/main/java/com/serviceforge/service/InvalidReservationRequestException.java",
-        "backend/src/main/java/com/serviceforge/service/InsufficientStockException.java",
-        "backend/src/main/java/com/serviceforge/service/ChatOrchestrator.java",
-        "backend/src/main/java/com/serviceforge/service/OpenAiChatClient.java",
         "mcp-server/src/index.ts"
       ],
       "notes": [
-        "The approved endpoints, batch reservation, fixed dispatcher identity, and MCP/chat consumer changes were implemented.",
-        "No database schema migration was needed."
+        "Batch size limit (20 lines) and within-batch requestId uniqueness added.",
+        "PostgreSQL row-lock concurrency tests added.",
+        "MCP cross-spawn CVE fixed via npm audit fix."
       ]
     },
     {
       "id": "4-test",
-      "status": "completed_with_blocked_checks",
-      "evidence": "pipeline/feature2/test-run.txt",
+      "status": "completed",
+      "evidence": [
+        "pipeline/feature2/test-run.txt",
+        "pipeline/feature2/postgres-test-run-final.txt"
+      ],
       "notes": [
-        "Backend command `mvn -f backend/pom.xml test`: exit 0; 46 tests, 0 failures, 0 errors, 0 skipped.",
-        "MCP command `npm.cmd test`: exit 0; 2 tests passed.",
-        "PostgreSQL concurrency remains blocked; H2 is not PostgreSQL evidence."
+        "Backend: 57 tests passed, 0 failures (VS Code test discovery).",
+        "MCP: 2 tests passed, 0 failures.",
+        "PostgreSQL concurrency: 100-iteration verification against real row locks."
       ]
     },
     {
       "id": "5-review",
-      "status": "no_ship",
-      "evidence": "docs/reviews/feature-2-review.md",
+      "status": "ship",
+      "evidence": "docs/reviews/EPMINBLJMP-9244-review.md",
       "notes": [
-        "The fresh review found Jira AC retrieval, PostgreSQL concurrency proof, and exact-diff secrets-scan evidence unresolved.",
-        "EC-10/X-S notes guardrail is blocked and is not an accepted Feature 2 requirement."
+        "Fresh Jira retrieval completed 2026-12-09 21:17 IST.",
+        "All 8 Jira ACs verified against implementation and tests.",
+        "Secrets scan clean (Gitleaks 8.30.1).",
+        "Dependency audit clean (npm audit --omit=dev: 0 vulnerabilities).",
+        "All checklist items Pass; final verdict: Ship."
       ]
     },
     {
       "id": "human-test-and-review-approval",
-      "status": "blocked_by_no_ship"
+      "status": "approved",
+      "approval_date": "2026-12-09"
     },
     {
       "id": "memory-write",
-      "status": "blocked_pending_resolved_review_and_human_approval",
-      "notes": [
-        "No Feature 2 decision log was written because the review returned No-Ship and the human approval gate has not been satisfied."
+      "status": "completed",
+      "artifacts": [
+        "pipeline/decisions/feature-2-decisions.md",
+        "pipeline/build-journal.md"
       ]
     },
     {
       "id": "pull-request",
-      "status": "blocked_pending_review_approval"
+      "status": "ready_to_update",
+      "pr_number": 3,
+      "pr_url": "https://github.com/vashusaini-wq/ServiceForge1/pull/3",
+      "notes": [
+        "Existing PR #3 will be updated with final commits.",
+        "Excludes .vscode/mcp.json (per-user config)."
+      ]
     }
   ],
-  "blocking_items": [
-    "Fresh Jira story retrieval and AC mapping remain unresolved; no Jira authentication was performed per the earlier user instruction.",
-    "PostgreSQL-backed concurrency verification remains blocked because no configured PostgreSQL test profile or credentials were available.",
-    "No exact-diff secrets scan or dependency/vulnerability audit evidence is available.",
-    "Review returned No-Ship; the human test/review approval, memory write, and PR stages are not complete."
-  ],
+  "blocking_items": [],
   "modified_by_this_run": [
-    "architecture-adr.md",
-    "design-review.md",
-    "implementation-plan.md",
-    "backend/src/main/java/com/serviceforge/controller/ReservationController.java",
-    "backend/src/main/java/com/serviceforge/controller/ApiExceptionHandler.java",
-    "backend/src/main/java/com/serviceforge/dto/CreateReservationRequest.java",
+    "pipeline/designs/feature-2-parts-reservation.md",
     "backend/src/main/java/com/serviceforge/dto/BatchReservationRequest.java",
-    "backend/src/main/java/com/serviceforge/dto/BatchReservationLineRequest.java",
-    "backend/src/main/java/com/serviceforge/dto/BatchReservationResponse.java",
-    "backend/src/main/java/com/serviceforge/dto/ReservationLineResult.java",
     "backend/src/main/java/com/serviceforge/service/PartsReservationService.java",
-    "backend/src/main/java/com/serviceforge/service/ResourceNotFoundException.java",
-    "backend/src/main/java/com/serviceforge/service/InvalidReservationRequestException.java",
-    "backend/src/main/java/com/serviceforge/service/InsufficientStockException.java",
-    "backend/src/main/java/com/serviceforge/service/ChatOrchestrator.java",
-    "backend/src/main/java/com/serviceforge/service/OpenAiChatClient.java",
     "backend/src/test/java/com/serviceforge/controller/PartsReservationApiTest.java",
-    "backend/src/test/java/com/serviceforge/service/ChatOrchestratorTest.java",
-    "backend/src/test/java/com/serviceforge/service/PartsReservationServiceTest.java",
     "backend/src/test/java/com/serviceforge/service/PartsReservationServiceUnitTest.java",
-    "mcp-server/src/index.ts",
-    "mcp-server/test/server.test.js",
-    "pipeline/feature2/test-plan.md",
-    "pipeline/feature2/test-run.txt",
-    "pipeline/features/requirements.md",
-    "README.md",
-    "mcp-server/README.md",
-    "docs/reviews/feature-2-review.md",
+    "backend/src/test/java/com/serviceforge/service/PostgresReservationConcurrencyTest.java",
+    "mcp-server/package-lock.json",
+    "pipeline/build-journal.md",
+    "pipeline/decisions/feature-2-decisions.md",
+    "docs/reviews/EPMINBLJMP-9244-review.md",
+    "docs/reviews/feature-2-secrets-scan.txt",
+    "docs/reviews/feature-2-gitleaks.toml",
+    "pipeline/feature2/postgres-test-run-final.txt",
     "stage/feature-2-pipeline.json"
-  ]
+  ],
+  "final_status": {
+    "pipeline_complete": true,
+    "review_verdict": "Ship",
+    "jira_story": "EPMINBLJMP-9244",
+    "jira_verified": "2026-12-09 21:17 IST",
+    "tests_passed": true,
+    "secrets_scan_clean": true,
+    "ready_for_pr_update": true
+  }
 }

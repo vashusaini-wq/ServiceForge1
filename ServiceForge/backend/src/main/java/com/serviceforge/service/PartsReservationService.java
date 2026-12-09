@@ -173,6 +173,14 @@ public class PartsReservationService {
             }
         }
 
+        long distinctRequestIds = lines.stream()
+                .map(BatchReservationLineRequest::getRequestId)
+                .distinct()
+                .count();
+        if (distinctRequestIds != lines.size()) {
+            throw new InvalidReservationRequestException("requestId must be unique within a batch");
+        }
+
         List<String> sortedPartIds = lines.stream()
                 .map(BatchReservationLineRequest::getPartId)
                 .distinct()
