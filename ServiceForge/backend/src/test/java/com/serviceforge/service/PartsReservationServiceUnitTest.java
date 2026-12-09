@@ -5,6 +5,7 @@ import com.serviceforge.data.PartRepository;
 import com.serviceforge.data.ReservationRepository;
 import com.serviceforge.data.TechnicianRepository;
 import com.serviceforge.dto.PartAvailability;
+import com.serviceforge.dto.BatchReservationLineRequest;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Part;
@@ -14,6 +15,7 @@ import com.serviceforge.model.Technician;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,6 +34,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
 class PartsReservationServiceUnitTest {
@@ -53,7 +56,8 @@ class PartsReservationServiceUnitTest {
         parts = mock(PartRepository.class);
         reservations = mock(ReservationRepository.class);
         critic = mock(ReservationCritic.class);
-        service = new PartsReservationService(jobs, parts, reservations, critic);
+        service = new PartsReservationService(
+                jobs, parts, reservations, critic, mock(PlatformTransactionManager.class));
         job = scheduledJob(JOB_ID, 1L, JobStatus.SCHEDULED);
         part = new Part(PART_ID, "Test part", 5);
 
@@ -88,7 +92,7 @@ class PartsReservationServiceUnitTest {
         LocalDateTime originalEnd = job.getEndTime();
         JobStatus originalStatus = job.getStatus();
 
-        Reservation result = service.reserve(JOB_ID, PART_ID, 2, "dispatcher", "request-1");
+        Reservation result = service.reserve(JOB_ID, PART_ID, 2, "request-1");
 
         assertEquals(JOB_ID, result.getJobId());
         assertEquals(PART_ID, result.getPartId());
@@ -108,7 +112,7 @@ class PartsReservationServiceUnitTest {
                 .thenReturn(List.of(activeReservation(PART_ID, 4)));
 
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> service.reserve(JOB_ID, PART_ID, 2, "dispatcher", "short"));
+                () -> service.reserve(JOB_ID, PART_ID, 2, "short"));
 
         assertTrue(error.getMessage().contains("requested 2, available 1"));
         assertTrue(error.getMessage().contains("short by 1"));
@@ -121,8 +125,8 @@ class PartsReservationServiceUnitTest {
     void unknownPartIsNotReportedAsZeroStockOrSaved() {
         when(parts.findByIdForUpdate("UNKNOWN")).thenReturn(Optional.empty());
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> service.reserve(JOB_ID, "UNKNOWN", 1, "dispatcher", "unknown"));
+        ResourceNotFoundException error = assertThrows(ResourceNotFoundException.class,
+                () -> service.reserve(JOB_ID, "UNKNOWN", 1, "unknown"));
 
         assertTrue(error.getMessage().contains("UNKNOWN"));
         verify(critic, never()).approve(any(), any(), any(Integer.class), anyString());
@@ -133,8 +137,8 @@ class PartsReservationServiceUnitTest {
     void unknownJobIsRejectedBeforeStockOrCriticLookup() {
         when(jobs.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
-                () -> service.reserve(999L, PART_ID, 1, "dispatcher", "missing-job"));
+        assertThrows(ResourceNotFoundException.class,
+                () -> service.reserve(999L, PART_ID, 1, "missing-job"));
 
         verify(parts, never()).findByIdForUpdate(anyString());
         verify(critic, never()).approve(any(), any(), any(Integer.class), anyString());
@@ -145,8 +149,8 @@ class PartsReservationServiceUnitTest {
     void nonScheduledJobIsRejected() {
         when(jobs.findById(JOB_ID)).thenReturn(Optional.of(scheduledJob(JOB_ID, 1L, JobStatus.CANCELLED)));
 
-        assertThrows(IllegalStateException.class,
-                () -> service.reserve(JOB_ID, PART_ID, 1, "dispatcher", "cancelled"));
+        assertThrows(InvalidReservationRequestException.class,
+                () -> service.reserve(JOB_ID, PART_ID, 1, "cancelled"));
 
         verify(parts, never()).findByIdForUpdate(anyString());
         verify(reservations, never()).save(any(Reservation.class));
@@ -154,10 +158,10 @@ class PartsReservationServiceUnitTest {
 
     @Test
     void zeroAndNegativeQuantitiesAreRejectedWithoutReservation() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.reserve(JOB_ID, PART_ID, 0, "dispatcher", "zero"));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.reserve(JOB_ID, PART_ID, -1, "dispatcher", "negative"));
+        assertThrows(InvalidReservationRequestException.class,
+                () -> service.reserve(JOB_ID, PART_ID, 0, "zero"));
+        assertThrows(InvalidReservationRequestException.class,
+                () -> service.reserve(JOB_ID, PART_ID, -1, "negative"));
 
         verify(parts, never()).findByIdForUpdate(anyString());
         verify(reservations, never()).save(any(Reservation.class));
@@ -168,10 +172,33 @@ class PartsReservationServiceUnitTest {
         when(parts.findByIdForUpdate(PART_ID)).thenThrow(new QueryTimeoutException("stock lookup timed out"));
 
         assertThrows(QueryTimeoutException.class,
-                () -> service.reserve(JOB_ID, PART_ID, 2, "dispatcher", "timeout"));
+                () -> service.reserve(JOB_ID, PART_ID, 2, "timeout"));
 
         verify(critic, never()).approve(any(), any(), eq(2), anyString());
         verify(reservations, never()).save(any(Reservation.class));
+    }
+
+    @Test
+    void batchLocksPartsInSortedOrderAndReturnsIndependentShortageResults() {
+        Part second = new Part("PART-2", "Second part", 1);
+        when(jobs.findById(JOB_ID)).thenReturn(Optional.of(job));
+        when(parts.findByIdForUpdate("PART-2")).thenReturn(Optional.of(second));
+        when(parts.findByIdForUpdate(PART_ID)).thenReturn(Optional.of(part));
+        when(reservations.findByPartIdAndStatus(PART_ID, ReservationStatus.ACTIVE))
+                .thenReturn(List.of(activeReservation(PART_ID, 4)));
+        when(critic.approve(any(Job.class), any(Part.class), eq(1), eq("dispatcher"))).thenReturn(true);
+        BatchReservationLineRequest secondLine = batchLine("PART-2", 1, "batch-2");
+        BatchReservationLineRequest firstLine = batchLine(PART_ID, 2, "batch-1");
+
+        var result = service.reserveBatch(JOB_ID, List.of(secondLine, firstLine));
+
+        org.mockito.InOrder lockOrder = inOrder(parts);
+        lockOrder.verify(parts).findByIdForUpdate(PART_ID);
+        lockOrder.verify(parts).findByIdForUpdate("PART-2");
+        assertEquals("RESERVED", result.getLines().get(0).getOutcome());
+        assertEquals("SHORT", result.getLines().get(1).getOutcome());
+        assertEquals(1, result.getLines().get(1).getAvailableQuantity());
+        assertEquals(1, result.getLines().get(1).getShortageQuantity());
     }
 
     @Test
@@ -224,7 +251,7 @@ class PartsReservationServiceUnitTest {
         when(jobs.findById(JOB_ID)).thenReturn(Optional.of(scheduled));
         PartAvailability stock = service.getAvailability(PART_ID);
         Reservation reservation = service.reserve(
-                scheduled.getId(), PART_ID, 2, "dispatcher", "scheduled-flow");
+                scheduled.getId(), PART_ID, 2, "scheduled-flow");
 
         assertEquals(JOB_ID, reservation.getJobId());
         assertEquals(5, stock.getAvailableQuantity());
@@ -271,5 +298,13 @@ class PartsReservationServiceUnitTest {
                 "existing-" + quantity,
                 java.time.Instant.now(),
                 ReservationStatus.ACTIVE);
+    }
+
+    private static BatchReservationLineRequest batchLine(String partId, int quantity, String requestId) {
+        BatchReservationLineRequest line = new BatchReservationLineRequest();
+        line.setPartId(partId);
+        line.setQuantity(java.math.BigDecimal.valueOf(quantity));
+        line.setRequestId(requestId);
+        return line;
     }
 }

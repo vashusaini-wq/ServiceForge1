@@ -3,6 +3,7 @@ package com.serviceforge.service;
 import com.serviceforge.data.JobRepository;
 import com.serviceforge.data.PartRepository;
 import com.serviceforge.data.ReservationRepository;
+import com.serviceforge.dto.BatchReservationLineRequest;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Part;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -25,7 +27,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 class PartsReservationServiceTest {
@@ -38,6 +43,9 @@ class PartsReservationServiceTest {
 
     @SpyBean
     private ReservationRepository reservations;
+
+    @MockBean
+    private ReservationCritic reservationCritic;
 
     @Autowired
     private PartsReservationService service;
@@ -63,6 +71,7 @@ class PartsReservationServiceTest {
         if (!parts.existsById("P-100")) {
             parts.save(new Part("P-100", "Compressor clutch", 1));
         }
+        when(reservationCritic.approve(any(), any(), anyInt(), anyString())).thenReturn(true);
     }
 
     @Test
@@ -74,8 +83,8 @@ class PartsReservationServiceTest {
     @Test
     void identicalRequestIdReturnsTheOriginalReservation() {
         Long jobId = firstJobId();
-        Reservation first = service.reserve(jobId, "P-100", 1, "dispatcher", "request-1");
-        Reservation retry = service.reserve(jobId, "P-100", 1, "dispatcher", "request-1");
+        Reservation first = service.reserve(jobId, "P-100", 1, "request-1");
+        Reservation retry = service.reserve(jobId, "P-100", 1, "request-1");
 
         assertEquals(first.getId(), retry.getId());
         assertEquals(1, reservations.count());
@@ -85,10 +94,10 @@ class PartsReservationServiceTest {
     @Test
     void requestIdCannotBeReusedWithDifferentPayload() {
         List<Job> existingJobs = jobs.findAll();
-        service.reserve(existingJobs.get(0).getId(), "P-100", 1, "dispatcher", "request-1");
+        service.reserve(existingJobs.get(0).getId(), "P-100", 1, "request-1");
 
         assertThrows(IllegalStateException.class,
-                () -> service.reserve(existingJobs.get(1).getId(), "P-100", 1, "dispatcher", "request-1"));
+                () -> service.reserve(existingJobs.get(1).getId(), "P-100", 1, "request-1"));
         assertEquals(1, reservations.count());
     }
 
@@ -96,9 +105,9 @@ class PartsReservationServiceTest {
     void competingRequestsForLastPartCannotOversell() {
         Long jobId = firstJobId();
         CompletableFuture<Boolean> first =
-                CompletableFuture.supplyAsync(() -> tryReserve(jobId, "user-a", "request-a"));
+                CompletableFuture.supplyAsync(() -> tryReserve(jobId, "request-a"));
         CompletableFuture<Boolean> second =
-                CompletableFuture.supplyAsync(() -> tryReserve(jobId, "user-b", "request-b"));
+                CompletableFuture.supplyAsync(() -> tryReserve(jobId, "request-b"));
 
         CompletableFuture.allOf(first, second).join();
 
@@ -110,11 +119,11 @@ class PartsReservationServiceTest {
     @Test
     void criticRejectionAndUnavailabilityDoNotFinalizeReservation() {
         PartsReservationService rejectingService = new PartsReservationService(
-                jobs, parts, reservations, (job, part, quantity, userId) -> false);
+                jobs, parts, reservations, (job, part, quantity, userId) -> false, transactionManager);
         Long jobId = firstJobId();
         assertThrows(IllegalStateException.class,
                 () -> inTransaction(
-                        () -> rejectingService.reserve(jobId, "P-100", 1, "dispatcher", "reject")));
+                        () -> rejectingService.reserve(jobId, "P-100", 1, "reject")));
         assertEquals(0, reservations.count());
 
         PartsReservationService unavailableService = new PartsReservationService(
@@ -123,10 +132,11 @@ class PartsReservationServiceTest {
                 reservations,
                 (job, part, quantity, userId) -> {
                     throw new IllegalStateException("critic unavailable");
-                });
+                },
+                transactionManager);
         assertThrows(ReservationCriticUnavailableException.class,
                 () -> inTransaction(
-                        () -> unavailableService.reserve(jobId, "P-100", 1, "dispatcher", "unavailable")));
+                        () -> unavailableService.reserve(jobId, "P-100", 1, "unavailable")));
         assertTrue(reservations.findAll().isEmpty());
     }
 
@@ -138,10 +148,27 @@ class PartsReservationServiceTest {
         }).when(reservations).save(any(Reservation.class));
 
         assertThrows(IllegalStateException.class,
-                () -> service.reserve(jobId, "P-100", 1, "dispatcher", "rollback-after-insert"));
+                () -> service.reserve(jobId, "P-100", 1, "rollback-after-insert"));
 
         assertEquals(0, reservations.count());
         assertEquals(1, service.getAvailability("P-100").getAvailableQuantity());
+    }
+
+    @Test
+    void batchInfrastructureFailureRollsBackEarlierSuccessfulLines() {
+        parts.save(new Part("P-200", "Second test part", 1));
+        when(reservationCritic.approve(any(), any(), anyInt(), anyString()))
+                .thenReturn(true)
+                .thenThrow(new IllegalStateException("simulated downstream infrastructure failure"));
+
+        assertThrows(ReservationCriticUnavailableException.class, () -> service.reserveBatch(
+                firstJobId(),
+                List.of(batchLine("P-100", 1, "batch-rollback-1"),
+                        batchLine("P-200", 1, "batch-rollback-2"))));
+
+        assertEquals(0, reservations.count());
+        assertEquals(1, service.getAvailability("P-100").getAvailableQuantity());
+        assertEquals(1, service.getAvailability("P-200").getAvailableQuantity());
     }
 
     @Test
@@ -156,9 +183,9 @@ class PartsReservationServiceTest {
         return jobs.findAll().get(0).getId();
     }
 
-    private boolean tryReserve(Long jobId, String userId, String requestId) {
+    private boolean tryReserve(Long jobId, String requestId) {
         try {
-            service.reserve(jobId, "P-100", 1, userId, requestId);
+            service.reserve(jobId, "P-100", 1, requestId);
             return true;
         } catch (IllegalStateException exception) {
             return false;
@@ -167,5 +194,13 @@ class PartsReservationServiceTest {
 
     private <T> T inTransaction(java.util.function.Supplier<T> action) {
         return new TransactionTemplate(transactionManager).execute(status -> action.get());
+    }
+
+    private static BatchReservationLineRequest batchLine(String partId, int quantity, String requestId) {
+        BatchReservationLineRequest line = new BatchReservationLineRequest();
+        line.setPartId(partId);
+        line.setQuantity(java.math.BigDecimal.valueOf(quantity));
+        line.setRequestId(requestId);
+        return line;
     }
 }

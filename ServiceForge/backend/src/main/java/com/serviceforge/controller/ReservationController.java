@@ -1,6 +1,8 @@
 package com.serviceforge.controller;
 
 import com.serviceforge.dto.ApiError;
+import com.serviceforge.dto.BatchReservationRequest;
+import com.serviceforge.dto.BatchReservationResponse;
 import com.serviceforge.dto.CreateReservationRequest;
 import com.serviceforge.dto.ReservationSummary;
 import com.serviceforge.model.Reservation;
@@ -14,6 +16,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.serviceforge.service.ResourceNotFoundException;
+import com.serviceforge.service.InsufficientStockException;
+import com.serviceforge.service.InvalidReservationRequestException;
 
 import java.util.List;
 
@@ -47,15 +52,32 @@ public class ReservationController {
                     jobId,
                     request.getPartId(),
                     request.getQuantity().intValueExact(),
-                    request.getUserId(),
                     request.getRequestId());
             return ResponseEntity.status(201).body(reservation);
-        } catch (IllegalArgumentException exception) {
+        } catch (ResourceNotFoundException exception) {
             return ResponseEntity.status(404).body(new ApiError(exception.getMessage()));
+        } catch (InvalidReservationRequestException exception) {
+            return ResponseEntity.badRequest().body(new ApiError(exception.getMessage()));
+        } catch (InsufficientStockException exception) {
+            return ResponseEntity.status(409).body(new ApiError(exception.getMessage()));
         } catch (IllegalStateException exception) {
             return ResponseEntity.status(409).body(new ApiError(exception.getMessage()));
         } catch (ReservationCriticUnavailableException exception) {
             return ResponseEntity.status(503).body(new ApiError(exception.getMessage()));
         }
+    }
+
+    @GetMapping("/jobs/{jobId}/parts/{partId}/availability")
+    public ResponseEntity<?> getAvailability(
+            @PathVariable Long jobId,
+            @PathVariable String partId) {
+        return ResponseEntity.ok(partsReservationService.getAvailability(jobId, partId));
+    }
+
+    @PostMapping("/jobs/{jobId}/reservations/batch")
+    public ResponseEntity<BatchReservationResponse> reserveBatch(
+            @PathVariable Long jobId,
+            @Valid @RequestBody BatchReservationRequest request) {
+        return ResponseEntity.ok(partsReservationService.reserveBatch(jobId, request.getLines()));
     }
 }

@@ -2,6 +2,7 @@ package com.serviceforge.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -17,24 +18,35 @@ import java.util.Map;
 
 @Component
 public class OpenAiChatClient {
+    private static final int MAX_OUTPUT_TOKENS = 1024;
+
     private final RestTemplate restTemplate;
     private final ObjectMapper mapper;
     private final String url;
     private final String model;
     private final String apiKey;
 
+    @Autowired
     public OpenAiChatClient(@Value("${serviceforge.chat.url:}") String url,
                             @Value("${serviceforge.chat.model:}") String model,
                             @Value("${serviceforge.chat.api-key:}") String apiKey,
                             @Value("${serviceforge.chat.timeout-seconds:30}") int timeoutSeconds) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(timeoutSeconds * 1000);
-        factory.setReadTimeout(timeoutSeconds * 1000);
-        this.restTemplate = new RestTemplate(factory);
+        this(url, model, apiKey, createRestTemplate(timeoutSeconds));
+    }
+
+    OpenAiChatClient(String url, String model, String apiKey, RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
         this.mapper = new ObjectMapper();
         this.url = url;
         this.model = model;
         this.apiKey = apiKey;
+    }
+
+    private static RestTemplate createRestTemplate(int timeoutSeconds) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(timeoutSeconds * 1000);
+        factory.setReadTimeout(timeoutSeconds * 1000);
+        return new RestTemplate(factory);
     }
 
     public JsonNode complete(List<Map<String, Object>> messages) {
@@ -43,6 +55,7 @@ public class OpenAiChatClient {
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
+        body.put("max_tokens", MAX_OUTPUT_TOKENS);
         body.put("messages", messages);
         body.put("tools", toolDefinitions());
         body.put("tool_choice", "auto");
@@ -67,10 +80,11 @@ public class OpenAiChatClient {
                         "technicianId", Map.of("type", "integer"),
                         "skill", Map.of("type", "string")),
                         "required", List.of("jobId"))));
-        tools.add(tool("get_part_stock", "Check live stock for an exact SKU.",
+        tools.add(tool("get_part_stock", "Check live stock for an exact SKU in an existing scheduled job.",
                 Map.of("type", "object", "properties",
-                        Map.of("sku", Map.of("type", "string")),
-                        "required", List.of("sku"))));
+                        Map.of("jobId", Map.of("type", "string"),
+                                "sku", Map.of("type", "string")),
+                        "required", List.of("jobId", "sku"))));
         tools.add(tool("reserve_part_for_job", "Propose a reservation for explicit human confirmation; do not reserve it.",
                 Map.of("type", "object", "properties", Map.of(
                         "jobId", Map.of("type", "string"),

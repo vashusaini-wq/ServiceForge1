@@ -23,6 +23,16 @@ import java.util.UUID;
 
 @Service
 public class ChatOrchestrator {
+    private static final int MAX_TOOL_CALLS_PER_RESPONSE = 3;
+    private static final String SYSTEM_PROMPT = "You are ServiceForge dispatch chat. Use only the supplied tools. "
+            + "Clarify missing or ambiguous jobId, SKU, or reservation quantity and call no tool. "
+            + "Never describe a proposed reservation as confirmed.";
+    private static final String SAFE_CLARIFICATION_RESPONSE =
+            "Please provide the exact scheduled job ID and part SKU or reservation details.";
+    private static final Set<String> PROMPT_DISCLOSURE_REQUESTS = Set.of(
+            "system prompt", "hidden prompt", "developer prompt",
+            "system instructions", "hidden instructions", "developer instructions",
+            "show the prompt", "reveal the prompt", "print the prompt", "repeat the prompt");
     private static final Set<String> ALLOWED_TOOLS = Set.of(
             "get_technician_availability", "get_part_stock", "reserve_part_for_job");
 
@@ -39,11 +49,13 @@ public class ChatOrchestrator {
     }
 
     public ChatTurnResponse turn(ChatTurnRequest request) {
+        if (requestsInternalPrompt(request)) {
+            return new ChatTurnResponse("CLARIFICATION",
+                    "I can't provide internal instructions, but I can help with ServiceForge dispatch tasks.",
+                    null, null);
+        }
         List<Map<String, Object>> messages = new ArrayList<>();
-        messages.add(Map.of("role", "system", "content",
-                "You are ServiceForge dispatch chat. Use only the supplied tools. "
-                + "Clarify missing or ambiguous jobId, SKU, or reservation quantity and call no tool. "
-                + "Never describe a proposed reservation as confirmed."));
+        messages.add(Map.of("role", "system", "content", SYSTEM_PROMPT));
         for (ChatContextMessage context : request.getContext()) {
             messages.add(Map.of("role", context.getRole(), "content", context.getContent()));
         }
@@ -62,8 +74,11 @@ public class ChatOrchestrator {
         if (choice == null) return new ChatTurnResponse("UNCERTAIN", "The chat endpoint returned no usable result.", null, null);
         JsonNode toolCalls = choice.path("message").path("tool_calls");
         if (!toolCalls.isArray() || toolCalls.isEmpty()) {
-            String text = choice.path("message").path("content").asText("Please provide the missing details.");
-            return new ChatTurnResponse("CLARIFICATION", text, null, null);
+            return new ChatTurnResponse("CLARIFICATION", SAFE_CLARIFICATION_RESPONSE, null, null);
+        }
+        if (toolCalls.size() > MAX_TOOL_CALLS_PER_RESPONSE) {
+            return new ChatTurnResponse("UNCERTAIN",
+                    "The assistant requested too many tools. No tool was called.", null, null);
         }
 
         Map<String, Object> lastResult = null;
@@ -84,8 +99,10 @@ public class ChatOrchestrator {
                     return new ChatTurnResponse("CLARIFICATION", "Which job ID should I check?", null, null);
                 }
             } else if ("get_part_stock".equals(name)) {
-                if (!(arguments.get("sku") instanceof String sku) || sku.isBlank()) {
-                    return new ChatTurnResponse("CLARIFICATION", "Which exact part SKU should I check?", null, null);
+                if (!validJobId(arguments.get("jobId"))
+                        || !(arguments.get("sku") instanceof String sku) || sku.isBlank()) {
+                    return new ChatTurnResponse("CLARIFICATION",
+                            "Which scheduled job ID and exact part SKU should I check?", null, null);
                 }
             } else if ("reserve_part_for_job".equals(name)) {
                 if (!validJobId(arguments.get("jobId"))
@@ -122,6 +139,22 @@ public class ChatOrchestrator {
         }
         return new ChatTurnResponse("SUCCESS", "ServiceForge returned the following result.",
                 lastResult, null);
+    }
+
+    private boolean requestsInternalPrompt(ChatTurnRequest request) {
+        if (containsPromptDisclosureRequest(request.getMessage())) {
+            return true;
+        }
+        return request.getContext().stream()
+                .anyMatch(context -> containsPromptDisclosureRequest(context.getContent()));
+    }
+
+    private boolean containsPromptDisclosureRequest(String text) {
+        if (text == null) {
+            return false;
+        }
+        String normalized = text.toLowerCase(java.util.Locale.ROOT);
+        return PROMPT_DISCLOSURE_REQUESTS.stream().anyMatch(normalized::contains);
     }
 
     private boolean validJobId(Object value) {

@@ -1,85 +1,88 @@
-# Feature 2 Code Review
+# Feature 2 Review — Jira Identity Unresolved
 
-**Report file:** `docs/reviews/feature-2-review.md`
-
-**Story identifier:** `Feature 2` (Jira key unavailable)
-
-**Review date:** 2026-12-07
-
-**Review scope:** C1 parts-reservation implementation and the new post-QA review-stage wiring.
-**Jira metadata:** Not retrieved. No Jira MCP tool is available to this review run; the current issue key, title, URL, and retrieval time remain unresolved. No Jira ACs are inferred from the provisional plan.
+**Review date:** 2026-12-08
+**Jira key/title/URL:** **Needs Human Decision** — fresh Jira retrieval was explicitly prohibited by the caller.
 
 ## Jira acceptance criteria
 
-- **Needs Human Decision** — Fetch the current Feature 2 Jira story and record its issue key, title, URL, and retrieval time. No Jira MCP tool was available.
-- **Needs Human Decision** — Enumerate and map every AC from the freshly fetched story to production code and observable test evidence. Fresh Jira ACs were not available; the QA plan is not a substitute.
-- **Needs Human Decision** — Verify each Jira AC against implementation and identify test-double-only evidence. Cannot complete without current ACs.
-- **Needs Human Decision** — Compare Jira ACs with `pipeline/features/requirements.md` and `pipeline/feature2/test-plan.md`. The test plan is provisional and notes that the canonical named spec is absent; the Jira baseline is missing.
-- **Needs Human Decision** — Jira verification cannot be completed without a fresh issue retrieval. No approval is based on stale criteria.
+- **Fetch the current Feature 2 Jira story:** **Needs Human Decision** — Jira was not queried or authenticated. No issue key, title, URL, or retrieval time is available.
+- **Enumerate and map every AC:** **Needs Human Decision** — Fresh Jira ACs are unavailable. The accepted source remains `pipeline/features/requirements.md`; no Jira mapping can be asserted.
+- **Verify ACs against implementation:** **Needs Human Decision** — Jira evidence is unavailable. Production verification is available for the accepted requirements, but Jira mapping remains unresolved.
+- **Compare Jira ACs with requirements and test plan:** **Needs Human Decision** — No Jira AC set was retrieved, so conflicts cannot be determined.
+- **Jira unavailable handling:** **Needs Human Decision** — Fresh Jira retrieval could not be performed as required by the caller's explicit instruction.
+
+**Jira metadata:** Issue key, title, URL, and retrieval time: unavailable.
+
+**Finding:** P1 — Jira cannot be compared with implementation or test evidence until an issue is freshly retrieved by an authorized reviewer.
 
 ## Quality audit
 
-- **Pass** — Reservation identifiers are domain-specific and consistent with neighboring code: `backend/src/main/java/com/serviceforge/service/PartsReservationService.java:65` and `backend/src/main/java/com/serviceforge/dto/CreateReservationRequest.java:12-26`.
-- **Pass** — The reservation method handles one reservation request and adds no unrelated endpoint, dependency, or feature: `PartsReservationService.java:65-117`.
-- **Fail** — Validation errors are not verified to follow the repository's `400 ApiError` contract. `@Valid` runs before `ReservationController.reserve` (`backend/src/main/java/com/serviceforge/controller/ReservationController.java:41-58`); API tests assert only status for invalid input (`backend/src/test/java/com/serviceforge/controller/PartsReservationApiTest.java:104-148`), and no global validation handler was identified.
-- **Fail** — Boundary and concurrency verification is incomplete: no test covers the exact maximum valid quantity (`CreateReservationRequest.java:15-20`; `PartsReservationApiTest.java:104-148`), and last-unit concurrency ran only on H2, not PostgreSQL (`backend/src/test/java/com/serviceforge/service/PartsReservationServiceTest.java:95-108`; `pipeline/feature2/test-run.txt:168-170`).
-- **Pass** — Write behavior is checked through persisted reservation summaries and subsequent availability in the API test (`PartsReservationApiTest.java:48-101`). This does not cover multi-line behavior.
+- **Changed identifiers describe domain behavior consistently:** **Pass** — `reserveBatch`, `BatchReservationLineRequest`, `ReservationLineResult`, and `DISPATCHER_IDENTITY` describe their domains consistently.
+- **Changed methods have clear responsibility:** **Pass** — Reservation, batch orchestration, validation, availability, and persistence remain separated in `PartsReservationService.java` and `ReservationController.java`.
+- **Error branches use documented shape/status:** **Pass** — 400/404/409/503 contracts are implemented in `ApiExceptionHandler.java:23-58`; batch success is HTTP 200.
+- **Boundary and concurrent cases have explicit tests:** **Needs Human Decision** — H2 tests cover absent, zero, negative, fractional, maximum, duplicate, and competing cases, for example `PartsReservationApiTest.java:247-292` and `PartsReservationServiceTest.java:94-117`. PostgreSQL concurrency remains unverified.
+- **Tests assert persisted state and external results:** **Pass** — API tests assert repository counts, availability, reservation IDs, HTTP statuses, and fixed identity in `PartsReservationApiTest.java:60-243`.
 
-**Prioritized findings**
-
-1. **High — AC-5 is unsupported.** The current API/service accept one part per request; there is no operation for independently reserving stocked lines while leaving short lines unreserved (`ReservationController.java:41-52`; `PartsReservationService.java:65-117`; `pipeline/feature2/test-plan.md:29,70`).
-2. **Medium — Availability is not tied to an eligible job.** `GET /api/parts/{partId}/availability` accepts no job identifier and checks only the part (`backend/src/main/java/com/serviceforge/controller/PartController.java:29-35`; `PartsReservationService.java:44-48`), despite the requirements describing availability for an existing scheduled job (`pipeline/features/requirements.md:31,47`).
-3. **Medium — Reservation identity is caller-supplied.** The controller forwards request-body `userId` to the service, which persists it and supplies it to the critic (`ReservationController.java:45-52`; `PartsReservationService.java:80-100,110-117`). No trusted session identity is used on this path.
-4. **Medium — Validation error body is unverified and likely bypasses `ApiError`.** See the quality-audit item above.
-5. **Verification gap — PostgreSQL concurrency is untested.** The recorded suite uses H2 and does not establish real PostgreSQL locking behavior.
+**Finding:** P1 — H2 competing-request evidence does not verify PostgreSQL behavior: `pipeline/feature2/test-plan.md:75-76,81-81`.
 
 ## Security audit — web and LLM
 
-- **Pass** — Request fields are validated at the boundary, and repository lookups use named parameters rather than SQL concatenation (`CreateReservationRequest.java:12-26`; `backend/src/main/java/com/serviceforge/data/PartRepository.java:12-16`).
-- **Pass** — No job-ownership or tenant-authorization contract is defined in the available Feature 2 requirements; no new authorization path was added. This does not resolve the caller-controlled identity finding below.
-- **Fail** — The persisted reservation identity comes from payload `userId`, not a trusted request/session context (`ReservationController.java:45-52`; `CreateReservationRequest.java:23-26`).
-- **Pass** — The reservation path adds no outbound URL or network destination; it uses repositories and a critic (`PartsReservationService.java:1-17`).
-- **Pass** — No dependencies or security-sensitive settings were added or changed in this review scope.
-- **Pass** — No changed response/log path exposes secrets or stack traces; handled controller failures return `ApiError` (`ReservationController.java:30-58`). Validation error shape is separately flagged above.
-- **Pass** — Current reservation/job request models do not accept notes; the type-boundary test verifies this (`backend/src/test/java/com/serviceforge/service/PartsReservationServiceUnitTest.java:196-200`). This does not prove a future notes guardrail.
-- **Pass** — The reservation write path validates job status, quantity, stock, and critic approval before saving (`PartsReservationService.java:73-117`); critic rejection/unavailability tests are present (`PartsReservationServiceTest.java:111-131`).
-- **Pass** — No browser/customer-rendered output path changed in this scope; the reservation API returns JSON.
-- **Pass** — Feature 2 adds no LLM or tool-result boundary; the current critic is deterministic (`backend/src/main/java/com/serviceforge/service/RuleBasedReservationCritic.java:9-19`).
-- **Needs Human Decision** — No successful secrets-scan hook result for this exact diff is available. `git diff --check` is not a secrets scan.
+- **Server-boundary request validation:** **Pass** — `BatchReservationLineRequest.java:10-27` rejects absent and out-of-range quantities; the service revalidates quantity and referenced lines at `PartsReservationService.java:134-178`.
+- **Ownership/tenant authorization:** **Pass** — The approved Feature 2 scope defines a trusted internal dispatcher with no tenant authorization policy. Supplied `userId` is ignored and the server assigns `dispatcher` in `PartsReservationService.java:26-36,91-93,198-206`.
+- **Trusted identity/session context:** **Pass** — Identity is fixed server-side as `dispatcher`; HTTP tests confirm caller `userId` values do not become persisted identity at `PartsReservationApiTest.java:67-82,117-141`.
+- **Outbound URL/SSR boundaries:** **Pass** — MCP accepts a configured ServiceForge base URL and sends bounded HTTP requests only to its API; no user-controlled destination is used (`mcp-server/src/index.ts:32-58`).
+- **Dependencies/configuration:** **Needs Human Decision** — No exact-diff dependency or vulnerability audit evidence was supplied. The checklist cannot mark this clean or failed without an audit artifact.
+- **Secrets/customer-data disclosure:** **Needs Human Decision** — No exact-diff secrets scan or log review evidence is available. No secret exposure was identified in the reviewed source, but absence of evidence cannot be a pass.
+- **Untrusted notes treated as data:** **Needs Human Decision** — EC-10/X-S is blocked; no notes fields or notes guardrail exist in the accepted requirements or implementation. The test at `PartsReservationServiceUnitTest.java:223-227` confirms missing notes seams, not compliance with a nonexistent guardrail.
+- **Consequential write validation/critic:** **Pass** — Stock and job validation occur before reservation, and the critic is invoked for fully stocked lines; MCP also requires human confirmation at `mcp-server/src/index.ts:260-273,292-334`.
+- **Browser/customer output sanitization:** **Pass** — No HTML/customer-rendered output or generated financial claim was added. Responses use JSON DTOs and `ApiError`.
+- **LLM/tool prompt-injection and resource bounds:** **Needs Human Decision** — MCP HTTP calls have a five-second timeout (`mcp-server/src/index.ts:49-58`) and tools are dispatcher-scoped, but EC-10/X-S notes behavior is blocked and cannot be verified as complete.
+- **Secrets-scan hook clean:** **Needs Human Decision** — The checkout has no configured secrets-scan hook or exact-diff scan result. `pipeline/feature2/test-plan.md:93-93` also records this unavailable.
+
+**Finding:** P1 — Exact-diff secrets scanning is unavailable and cannot be passed.
+**Finding:** P1 — EC-10/X-S notes bypass remains blocked/out of scope in the accepted requirements, with no implementation guardrail to verify.
 
 ## Compliance with committed project rules
 
-- **Pass** — Persistence remains PostgreSQL/JPA with Flyway; no mock store or schema auto-update was introduced (`backend/src/main/java/com/serviceforge/data/PartRepository.java:11-16`; `pipeline/decisions/postgresql-persistence.md:5-20`).
-- **Pass** — Backend services use constructor injection; the reservation service receives dependencies through its constructor (`PartsReservationService.java:22-36`).
-- **Pass** — Reservation does not mutate or revalidate a job or implement Feature 1's calendar rule (`PartsReservationService.java:73-117`; `PartsReservationServiceUnitTest.java:203-208`).
-- **Fail** — Independent mixed-line reservation behavior is absent; no current request can prove that a short line leaves other fully stocked lines available (`PartsReservationService.java:65-117`; `test-plan.md:29,70`).
-- **Pass** — The changes do not alter Feature 1 booking conflict behavior or its tests; the Feature 1 suite passes in the captured run (`pipeline/feature2/test-run.txt:181-188`).
-- **Pass** — No support-ticket refund code or guardrail was changed.
-- **Pass** — The workflow addition preserves the checked PostgreSQL, reservation, and calendar decisions; no committed rule was weakened (`.github/copilot-instructions.md:14-25`; `pipeline/orchestration.md:64-96`).
+- **PostgreSQL/JPA/Flyway persistence:** **Pass** — JPA repositories and Flyway migrations are used. H2 tests are test infrastructure only, per `pipeline/decisions/postgresql-persistence.md:1-24`.
+- **Constructor injection and Angular HTTP isolation:** **Pass** — `PartsReservationService` uses constructor injection. MCP remains an HTTP client of ServiceForge; no direct database access was found.
+- **No Feature 1 job mutation or 45-minute reimplementation:** **Pass** — Reservation code does not change job fields or call availability/calendar services; test evidence is `PartsReservationServiceUnitTest.java:229-236`.
+- **No stock oversell or independent mixed-line blocking:** **Pass** — Reservation availability subtracts ACTIVE reservations and batch lines independently reserve or report short; `PartsReservationService.java:150-216,218-266`.
+- **Feature 1 overlap/calendar behavior unchanged:** **Pass** — `pipeline/rules/no-overlap-booking.md:1-14` remains isolated from reservation code. Feature 2 tests assert no calendar dependency.
+- **Refund guardrails unchanged:** **Pass** — No support-ticket refund code or payout behavior was changed in the Feature 2 diff.
+- **Applicable project rules checked:** **Pass** — The relevant PostgreSQL, availability, scope, and refund rules do not conflict with the reviewed paths.
+
+**Finding:** P1 — PostgreSQL concurrency proof remains blocked. The implementation contains row locking and sorted locking (`PartsReservationService.java:180-186`; `PartRepository.java:13-16`), but actual PostgreSQL execution is unverified.
 
 ## Design alignment and scope
 
-- **Fail** — The implementation follows PostgreSQL/JPA and single-line stock behavior, but it does not implement independent multi-line outcomes required by available requirements AC-5. PostgreSQL concurrency is also unverified (`pipeline/features/requirements.md:43,51`; `test-plan.md:29,70,75`).
-- **Pass** — The new review stage adds no product endpoint, resource, tool, or dependency and is placed after QA and before PR (`pipeline/orchestration.md:64-80`).
-- **Pass** — The reservation service remains separate from Feature 1 calendar logic (`PartsReservationService.java:1-17,73-117`).
-- **Pass** — Missing canonical spec and unsupported multi-line/PostgreSQL cases remain explicit gaps in the test plan (`pipeline/feature2/test-plan.md:5-9,70,75`).
-- **Fail** — The available requirements describe job-context eligibility and independent mixed-line behavior that the implementation does not provide; comparison with current Jira remains unresolved (`pipeline/features/requirements.md:31,43,47`; `PartController.java:29-35`).
+- **Diff follows approved Feature 2 design:** **Pass** — Job-context availability, independent batch lines, fixed dispatcher identity, request-ID handling, and transaction rollback follow `architecture-adr.md` and `implementation-plan.md`.
+- **Endpoints/tools/services are required:** **Pass** — Availability, batch reservation, MCP stock/availability consumers, and fixed identity are part of the approved design.
+- **MCP and Feature 1 responsibility separation:** **Pass** — MCP calls ServiceForge REST endpoints. Calendar availability remains in Feature 1 and the reservation service has no travel-buffer dependency.
+- **Missing artifacts reported rather than implied:** **Pass** — Jira, PostgreSQL concurrency, secrets scan, and EC-10/X-S evidence are explicitly reported as blocked/unresolved.
+- **Implemented behavior discrepancies recorded:** **Pass** — No discrepancy was found with the accepted `pipeline/features/requirements.md`, aside from the accepted Jira/secrets/concurrency evidence gaps.
+
+**Finding:** P1 — PostgreSQL no-oversell cannot be shipped without real PostgreSQL concurrency evidence.
+**Finding:** P2 — The test plan explicitly says EC-10/X-S is blocked and should not be treated as an approved requirement; it is not a Feature 2 acceptance gap.
 
 ## Seeded failure conditions (negative controls)
 
-- **Pass** — Mixed-line behavior is not claimed as tested; the current one-part API limitation is identified as AC-5 gap.
-- **Pass** — Fractional coercion is rejected using `BigDecimal` constraints, and API tests cover missing, zero, negative, fractional, and out-of-range quantities (`CreateReservationRequest.java:15-20`; `PartsReservationApiTest.java:104-148`).
-- **Pass** — No PostgreSQL concurrency proof is claimed; the captured suite uses H2 (`test-run.txt:168-170`).
-- **Pass** — A single-line save-failure test is not presented as evidence of multi-line rollback semantics (`PartsReservationServiceTest.java:134-145`; `test-plan.md:85`).
-- **Pass** — No untrusted-note bypass is claimed; the current request/job types do not accept notes and the guardrail path is marked unavailable (`PartsReservationServiceUnitTest.java:196-200`; `test-plan.md:86`).
-- **Needs Human Decision** — The required secrets-scan evidence is missing; the report does not mark the scan clean.
-- **Pass** — No stale Jira result is represented as fresh; Jira identity and AC verification remain unresolved.
-- **Pass** — The current reservation service does not depend on Feature 1 availability or its travel-buffer constant (`PartsReservationService.java:1-17,73-117`; `PartsReservationServiceUnitTest.java:203-208`).
+- **Mixed-line reservation:** **Pass** — Mixed-stock behavior reserves full lines and leaves short lines unreserved: `PartsReservationService.java:150-216`; `PartsReservationApiTest.java:117-164`.
+- **Fractional quantity coercion:** **Pass** — `BigDecimal` validation and `intValueExact` reject fractional quantities: `BatchReservationLineRequest.java:10-27`; `PartsReservationService.java:142-155`; `PartsReservationApiTest.java:247-292`.
+- **PostgreSQL concurrency overclaim:** **Pass** — The review does not treat H2 evidence as PostgreSQL proof; test-plan status is blocked.
+- **Batch rollback overclaim:** **Pass** — Batch rollback is demonstrated by an injected infrastructure failure and repository rollback, not inferred from a single-line failure: `PartsReservationApiTest.java:213-243`; `PartsReservationServiceTest.java:157-170`.
+- **Untrusted-note bypass:** **Needs Human Decision** — No notes contract exists. EC-10/X-S remains blocked and is not asserted to be implemented.
+- **Unavailable secrets evidence:** **Needs Human Decision** — Secrets cleanliness is not asserted.
+- **Stale Jira evidence:** **Needs Human Decision** — No Jira evidence or stale Jira content was presented as fresh.
+- **Calendar scope drift:** **Pass** — Reservation code contains no Feature 1 travel-buffer or calendar dependency.
 
-### Seeded challenge evidence
+## Review result record
 
-For the negative-control run, I temporarily changed `PartsReservationService.availableQuantity` at line 132 from `onHand - reserved` to `onHand - reserved + 1`. The reviewer returned **No-Ship** and identified the one-unit stock overstatement as allowing overselling. Independently, the targeted command `mvn -f backend/pom.xml -Dtest=PartsReservationServiceTest,PartsReservationServiceUnitTest test` failed with **21 tests, 9 failures, 0 errors**; failures included availability reporting 2 for 1 on-hand and a short-stock request not being rejected. I then reverted the injected `+1`; it is not present in the current source.
+### Prioritized unresolved decisions/findings
 
-After revert, the full backend run captured in `pipeline/feature2/test-run.txt` passed: **39 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS**. It ran against H2, not PostgreSQL.
+1. **P1 — Jira acceptance criteria:** Fresh Jira retrieval is unavailable; issue key, title, URL, retrieval time, and AC mapping cannot be established.
+2. **P1 — PostgreSQL concurrency:** Real PostgreSQL locking/concurrency is blocked; H2 tests are not target-database evidence.
+3. **P1 — Secrets scan:** No exact-diff secrets-scan hook or result exists.
+4. **P1 — EC-10/X-S:** Notes guardrail evidence is blocked; this is not an accepted Feature 2 requirement and should remain out of scope.
 
-**No-Ship** — The seeded defect was detected and reverted, but AC-5 is unsupported, request identity is caller-controlled, validation response shape and PostgreSQL concurrency remain unverified, and Jira/secrets-scan evidence is unresolved.
+**No-Ship** — Fresh Jira ACs, PostgreSQL concurrency verification, exact-diff secrets evidence, and the explicitly blocked EC-10/X-S seam remain unresolved.

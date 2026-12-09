@@ -208,11 +208,13 @@ server.registerTool(
   {
     title: "Check live stock for a part",
     description:
-      "Use when the dispatcher asks whether a part can be committed to a job or how many remain after reservations. Input is a SKU, not a free-text part name; resolve a name first using serviceforge://catalog/parts. Read-only and returns live on-hand and available quantities.",
+      "Use for an existing scheduled job when the dispatcher asks whether a part can be committed or how many remain after reservations. Input is a job ID and SKU, not a free-text part name; resolve a name first using serviceforge://catalog/parts. Read-only and returns live on-hand and available quantities.",
     inputSchema: {
+      jobId: z.string().regex(/^[1-9]\d*$/, "Use a numeric ServiceForge job ID."),
       sku: z.string().trim().min(1).describe("Exact ServiceForge part SKU."),
     },
     outputSchema: z.object({
+      jobId: z.string(),
       sku: z.string(),
       name: z.string(),
       quantityOnHand: z.number().int(),
@@ -220,16 +222,21 @@ server.registerTool(
     }),
     annotations: { readOnlyHint: true, destructiveHint: false },
   },
-  async ({ sku }) => {
+  async ({ jobId, sku }) => {
     try {
       let part: PartAvailability;
       try {
         part = await serviceforge<PartAvailability>(
-          `/parts/${encodeURIComponent(sku)}/availability`,
+          `/jobs/${encodeURIComponent(jobId)}/parts/${encodeURIComponent(sku)}/availability`,
         );
       } catch (error) {
         if (!(error instanceof ServiceForgeHttpError) || error.status !== 404) {
           throw error;
+        }
+        if (error.message.toLocaleLowerCase().includes("job")) {
+          throw new Error(
+            `Unknown job '${jobId}'; use serviceforge://session/dispatch-brief to find a valid job ID.`,
+          );
         }
         const parts = await getParts();
         const knownSkus = parts.map(({ partId }) => partId);
@@ -238,6 +245,7 @@ server.registerTool(
         );
       }
       return result({
+        jobId,
         sku: part.partId,
         name: part.name,
         quantityOnHand: part.onHandQuantity,
@@ -272,26 +280,31 @@ server.registerTool(
   },
   async ({ jobId, sku, quantity, requestId }) => {
     try {
-      const reservation = await serviceforge<{
-        jobId: number;
-        partId: string;
-        quantity: number;
-        status: string;
-      }>(`/jobs/${encodeURIComponent(jobId)}/reservations`, {
+      const batch = await serviceforge<{
+        lines: Array<{
+          partId: string;
+          requestedQuantity: number;
+          availableQuantity: number;
+          shortageQuantity: number;
+          outcome: string;
+          reservationId: string | null;
+        }>;
+      }>(`/jobs/${encodeURIComponent(jobId)}/reservations/batch`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          partId: sku,
-          quantity,
-          userId: "dispatcher",
-          requestId,
-        }),
+        body: JSON.stringify({ lines: [{ partId: sku, quantity, requestId }] }),
       });
+      const line = batch.lines[0];
+      if (line.outcome !== "RESERVED") {
+        throw new Error(
+          `Insufficient stock for ${sku}: requested ${line.requestedQuantity}, available ${line.availableQuantity}.`,
+        );
+      }
       return result({
-        jobId: String(reservation.jobId),
-        sku: reservation.partId,
-        quantity: reservation.quantity,
-        status: reservation.status,
+        jobId,
+        sku: line.partId,
+        quantity: line.requestedQuantity,
+        status: "ACTIVE",
       });
     } catch (error) {
       if (error instanceof ServiceForgeHttpError) {
@@ -461,7 +474,7 @@ server.registerPrompt(
             "1. Read serviceforge://session/dispatch-brief. If the host did not attach it or the job is absent, say so and ask the dispatcher for the correct job details; do not invent a job window.",
             "2. Use the job's required skill, if the backend provides one, to check matching technicians with get_technician_availability. Otherwise check availability for the job window and clearly state that skill matching cannot be verified. ServiceForge's 45-minute travel buffer is authoritative.",
             "3. If the job requires HVAC work, use the parts catalog resource to look for a compressor clutch or filter; do not hardcode a SKU or assume the part exists.",
-            "4. Call get_part_stock for each exact SKU before describing stock or offering a reservation.",
+            "4. Call get_part_stock with this job ID and each exact SKU before describing stock or offering a reservation.",
             "5. Only call reserve_part_for_job after the human explicitly confirms the exact job, SKU, and quantity. Stock checks are read-only; reservations are not.",
           ].join("\n"),
         },

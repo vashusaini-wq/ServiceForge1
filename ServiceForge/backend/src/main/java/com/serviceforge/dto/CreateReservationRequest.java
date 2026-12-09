@@ -20,9 +20,6 @@ public class CreateReservationRequest {
     private BigDecimal quantity;
 
     @NotBlank
-    private String userId;
-
-    @NotBlank
     private String requestId;
 
     public String getPartId() {
@@ -39,14 +36,6 @@ public class CreateReservationRequest {
 
     public void setQuantity(BigDecimal quantity) {
         this.quantity = quantity;
-    }
-
-    public String getUserId() {
-        return userId;
-    }
-
-    public void setUserId(String userId) {
-        this.userId = userId;
     }
 
     public String getRequestId() {

@@ -13,6 +13,8 @@ The workflow coordinates four specialized agents. The human sets priorities, res
 ## Workflow at a glance
 
 ```text
+0. Memory Read
+        ↓
 Requirements Agent
         ↓
 Design Agent
@@ -27,10 +29,19 @@ Review Agent (explicit invocation)
         ↓
 Human approves test and review results
         ↓
+Memory Write
+        ↓
 PR stage
 ```
 
 Each stage receives the prior accepted output and returns a defined artifact. The next stage does not start until its required input and approval are available.
+
+## 0. Memory Read — retrieve relevant project history
+
+- **When:** Before Requirements begins.
+- **Read:** Review relevant feature specifications and decision logs under `pipeline/features/` and `pipeline/decisions/`, applicable rules under `pipeline/rules/`, and `pipeline/build-journal.md`.
+- **Use:** Carry forward applicable decisions, constraints, and lessons to Requirements and Design. Identify conflicts or superseded decisions explicitly; do not treat historical assumptions as current requirements.
+- **Handoff:** Include the relevant findings in the context passed to Requirements. Continue to check existing feature specifications and decision logs for dependencies during Requirements.
 
 ## 1. Requirements Agent — understand the feature
 
@@ -77,12 +88,19 @@ Each stage receives the prior accepted output and returns a defined artifact. Th
 - **Output:** Complete Markdown review report with prioritized findings and a final Ship/No-Ship decision. Because the agent is read-only, the caller persists its returned report to `docs/reviews/[story-id]-review.md`.
 - **Handoff:** Only after the review report is persisted and all Fail / Needs Human Decision items are addressed may the human approve moving to the PR stage. No-Ship or unresolved items route back to the responsible stage for changes and a fresh QA/review run.
 
+## Memory Write — after review approval
+
+- **When:** After the human approves the test and review results, before the PR stage.
+- **Write:** Record confirmed, reusable feature decisions in `pipeline/decisions/feature-N-decisions.md`, creating or updating the file for the feature. Add a concise entry to `pipeline/build-journal.md` only for a durable implementation or process lesson that future work needs.
+- **Keep it reliable:** Store decisions and lessons supported by the approved design, implementation, and review. Do not record unresolved findings, rejected approaches as current decisions, credentials, or a duplicate of the review report. If review changes are required, wait until the updated work has passed review and is approved before writing its memory.
+- **Handoff:** Make the updated decision log available to future Memory Read steps; then continue to the PR stage.
+
 ## Human checkpoints and safe recovery
 
 1. Human sets priorities and resolves business trade-offs.
 2. Human approves the ADR and task plan before Build.
 3. Human reviews QA results and explicitly invokes the Review Agent.
-4. Human reviews the complete review report and approves before the PR stage.
+4. Human reviews the complete review report and approves; Memory Write follows before the PR stage.
 
 These are project workflow approvals. They are separate from any runtime business-rule check (such as a reservation critic), which must pass before an individual reservation is finalized.
 

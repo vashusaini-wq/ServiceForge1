@@ -62,31 +62,43 @@ async function startBackendStub() {
       send(200, technicians);
     } else if (request.method === "GET" && request.url === "/api/parts") {
       send(200, [part]);
-    } else if (request.method === "GET" && request.url === "/api/parts/P-100/availability") {
+    } else if (request.method === "GET" && request.url === "/api/jobs/1/parts/P-100/availability") {
       send(200, { ...part, availableQuantity: 1 - reservations.reduce((sum, item) => sum + item.quantity, 0) });
-    } else if (request.method === "GET" && request.url === "/api/parts/UNKNOWN/availability") {
+    } else if (request.method === "GET" && request.url === "/api/jobs/1/parts/UNKNOWN/availability") {
       send(404, { message: "No part with id UNKNOWN" });
     } else if (request.method === "GET" && request.url === "/api/jobs/1/reservations") {
       send(200, reservations);
-    } else if (request.method === "POST" && request.url === "/api/jobs/1/reservations") {
+    } else if (request.method === "POST" && request.url === "/api/jobs/1/reservations/batch") {
       let payload = "";
       for await (const chunk of request) payload += chunk;
+      requests[requests.length - 1].body = payload;
       const body = JSON.parse(payload);
-      if (body.quantity > part.availableQuantity - reservations.reduce((sum, item) => sum + item.quantity, 0)) {
-        send(409, { message: `Part unavailable: requested ${body.quantity}, available 0` });
+      const line = body.lines[0];
+      const available = part.availableQuantity - reservations.reduce((sum, item) => sum + item.quantity, 0);
+      if (line.quantity > available) {
+        send(200, { lines: [{
+          partId: line.partId,
+          requestedQuantity: line.quantity,
+          availableQuantity: available,
+          shortageQuantity: line.quantity - available,
+          outcome: "SHORT",
+          reservationId: null,
+        }] });
       } else {
         reservations.push({
           jobId: 1,
-          partId: body.partId,
-          quantity: body.quantity,
+          partId: line.partId,
+          quantity: line.quantity,
           status: "ACTIVE",
         });
-        send(201, {
-          ...body,
-          id: "reservation-1",
-          jobId: 1,
-          status: "ACTIVE",
-        });
+        send(200, { lines: [{
+          partId: line.partId,
+          requestedQuantity: line.quantity,
+          availableQuantity: available,
+          shortageQuantity: 0,
+          outcome: "RESERVED",
+          reservationId: "reservation-1",
+        }] });
       }
     } else {
       send(404, { message: "Not found" });
@@ -134,6 +146,10 @@ test("stdio MCP exposes only the dispatcher tools, resources, and prompt", async
     "confirmed",
     "requestId",
   ]);
+  assert.deepEqual(tools.tools.find(({ name }) => name === "get_part_stock").inputSchema.required, [
+    "jobId",
+    "sku",
+  ]);
 
   const resources = await client.listResources();
   assert.deepEqual(
@@ -161,13 +177,15 @@ test("stdio MCP exposes only the dispatcher tools, resources, and prompt", async
 
   const stock = await client.callTool({
     name: "get_part_stock",
-    arguments: { sku: "P-100" },
+    arguments: { jobId: "1", sku: "P-100" },
   });
   assert.equal(stock.structuredContent.availableQuantity, 1);
+  assert.equal(backend.requests.some(({ method, url }) =>
+    method === "GET" && url === "/api/jobs/1/parts/P-100/availability"), true);
 
   const unknownSku = await client.callTool({
     name: "get_part_stock",
-    arguments: { sku: "UNKNOWN" },
+    arguments: { jobId: "1", sku: "UNKNOWN" },
   });
   assert.equal(unknownSku.isError, true);
   assert.match(unknownSku.content[0].text, /Unknown SKU 'UNKNOWN'; known SKUs are P-100/);
@@ -193,8 +211,11 @@ test("stdio MCP exposes only the dispatcher tools, resources, and prompt", async
   assert.equal(reservation.structuredContent.status, "ACTIVE");
   assert.equal(reservation.structuredContent.sku, "P-100");
   const stableReservationRequest = backend.requests
-    .filter(({ method, url }) => method === "POST" && url === "/api/jobs/1/reservations");
+    .filter(({ method, url }) => method === "POST" && url === "/api/jobs/1/reservations/batch");
   assert.equal(stableReservationRequest.length, 1);
+  const submittedBatch = JSON.parse(stableReservationRequest[0].body);
+  assert.deepEqual(submittedBatch.lines, [{ partId: "P-100", quantity: 1, requestId: "proposal-test-3" }]);
+  assert.equal(Object.hasOwn(submittedBatch, "userId"), false);
 
   const briefAfterReservation = await client.readResource({
     uri: "serviceforge://session/dispatch-brief",
@@ -203,7 +224,7 @@ test("stdio MCP exposes only the dispatcher tools, resources, and prompt", async
 
   const stockAfterReservation = await client.callTool({
     name: "get_part_stock",
-    arguments: { sku: "P-100" },
+    arguments: { jobId: "1", sku: "P-100" },
   });
   assert.equal(stockAfterReservation.structuredContent.availableQuantity, 0);
 
@@ -239,7 +260,7 @@ test("backend connection failures give a startup hint", async (t) => {
   await client.connect(transport);
   const response = await client.callTool({
     name: "get_part_stock",
-    arguments: { sku: "P-100" },
+    arguments: { jobId: "1", sku: "P-100" },
   });
   assert.equal(response.isError, true);
   assert.match(response.content[0].text, /ServiceForge at 127\.0\.0\.1:1 did not respond/);

@@ -1,14 +1,20 @@
 package com.serviceforge.controller;
 
 import com.serviceforge.dto.PartAvailability;
+import com.serviceforge.dto.BatchReservationResponse;
 import com.serviceforge.dto.ReservationSummary;
 import com.serviceforge.data.JobRepository;
+import com.serviceforge.data.PartRepository;
 import com.serviceforge.data.ReservationRepository;
 import com.serviceforge.model.Job;
+import com.serviceforge.model.JobStatus;
+import com.serviceforge.model.Part;
 import com.serviceforge.model.Reservation;
+import com.serviceforge.dto.ReservationLineResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -21,9 +27,18 @@ import org.springframework.http.ResponseEntity;
 
 import java.util.Map;
 import java.util.Arrays;
+import java.util.UUID;
+import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.springframework.dao.QueryTimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class PartsReservationApiTest {
@@ -38,6 +53,9 @@ class PartsReservationApiTest {
     private JobRepository jobs;
 
     @Autowired
+    private PartRepository parts;
+
+    @SpyBean
     private ReservationRepository reservations;
 
     @BeforeEach
@@ -65,7 +83,7 @@ class PartsReservationApiTest {
         Map<String, Object> request = Map.of(
                 "partId", "P-100",
                 "quantity", 1,
-                "userId", "dispatcher",
+                "userId", "client-controlled-value",
                 "requestId", "api-round-trip-1");
         ResponseEntity<Reservation> created = restTemplate.postForEntity(
                 jobReservationsUrl,
@@ -74,6 +92,7 @@ class PartsReservationApiTest {
 
         assertEquals(HttpStatus.CREATED, created.getStatusCode());
         assertNotNull(created.getBody());
+        assertEquals("dispatcher", created.getBody().getUserId());
 
         ResponseEntity<ReservationSummary[]> jobReservations = restTemplate.getForEntity(
                 jobReservationsUrl,
@@ -101,6 +120,162 @@ class PartsReservationApiTest {
     }
 
     @Test
+    void jobContextAvailabilityAndBatchReservationReturnIndependentLineResults() {
+        Job job = jobs.findAll().get(0);
+        String baseUrl = "http://localhost:" + port + "/api";
+        ResponseEntity<PartAvailability> initial = restTemplate.getForEntity(
+                baseUrl + "/jobs/" + job.getId() + "/parts/P-100/availability",
+                PartAvailability.class);
+        assertEquals(HttpStatus.OK, initial.getStatusCode());
+        assertEquals(1, initial.getBody().getAvailableQuantity());
+        assertEquals(0, reservations.count());
+
+        String url = baseUrl + "/jobs/" + job.getId() + "/reservations/batch";
+        String request = """
+                {"lines":[
+                  {"partId":"P-100","quantity":2,"requestId":"batch-short-1"},
+                  {"partId":"P-100","quantity":1,"requestId":"batch-full-1","userId":"untrusted"}
+                ]}
+                """;
+        ResponseEntity<BatchReservationResponse> response = restTemplate.postForEntity(
+                url, requestEntity(request), BatchReservationResponse.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(2, response.getBody().getLines().size());
+        ReservationLineResult shortLine = response.getBody().getLines().get(0);
+        assertEquals("SHORT", shortLine.getOutcome());
+        assertEquals(1, shortLine.getAvailableQuantity());
+        assertEquals(1, shortLine.getShortageQuantity());
+        ReservationLineResult fullLine = response.getBody().getLines().get(1);
+        assertEquals("RESERVED", fullLine.getOutcome());
+        assertEquals(1, fullLine.getRequestedQuantity());
+        assertEquals(0, fullLine.getShortageQuantity());
+        assertEquals(1, reservations.count());
+        assertEquals("dispatcher", reservations.findAll().get(0).getUserId());
+
+        ResponseEntity<BatchReservationResponse> retry = restTemplate.postForEntity(
+                url, requestEntity(request), BatchReservationResponse.class);
+        assertEquals(HttpStatus.OK, retry.getStatusCode());
+        assertEquals(fullLine.getReservationId(), retry.getBody().getLines().get(1).getReservationId());
+        assertEquals(1, reservations.count());
+
+        String mismatchedRequest = """
+                {"lines":[{"partId":"P-100","quantity":2,"requestId":"batch-full-1"}]}
+                """;
+        ResponseEntity<String> mismatch = restTemplate.postForEntity(
+                url, requestEntity(mismatchedRequest), String.class);
+        assertEquals(HttpStatus.CONFLICT, mismatch.getStatusCode());
+        assertEquals(1, reservations.count());
+    }
+
+    @Test
+    void batchReservesDistinctStockedSkuWhenAnotherSkuIsShort() {
+        Job job = jobs.findAll().get(0);
+        String stockedPartId = "API-DISTINCT-" + UUID.randomUUID();
+        parts.saveAndFlush(new Part(stockedPartId, "Distinct SKU test part", 2));
+        String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations/batch";
+        String request = """
+                {"lines":[
+                  {"partId":"P-100","quantity":2,"requestId":"distinct-short-%s"},
+                  {"partId":"%s","quantity":1,"requestId":"distinct-stocked-%s"}
+                ]}
+                """.formatted(UUID.randomUUID(), stockedPartId, UUID.randomUUID());
+
+        ResponseEntity<BatchReservationResponse> response = restTemplate.postForEntity(
+                url, requestEntity(request), BatchReservationResponse.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("SHORT", response.getBody().getLines().get(0).getOutcome());
+        assertEquals("RESERVED", response.getBody().getLines().get(1).getOutcome());
+        assertEquals(1, reservations.count());
+        Reservation persisted = reservations.findAll().get(0);
+        assertEquals(stockedPartId, persisted.getPartId());
+        assertEquals(1, persisted.getQuantity());
+    }
+
+    @Test
+    void batchRejectsInvalidOrMissingLinesBeforeAnyWrite() {
+        Job job = jobs.findAll().get(0);
+        String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations/batch";
+        String invalidRequest = """
+                {"lines":[
+                  {"partId":"P-100","quantity":1,"requestId":"valid-first"},
+                  {"partId":"P-100","quantity":1.5,"requestId":"invalid-second"}
+                ]}
+                """;
+        ResponseEntity<String> invalid = restTemplate.postForEntity(
+                url, requestEntity(invalidRequest), String.class);
+        assertEquals(HttpStatus.BAD_REQUEST, invalid.getStatusCode());
+        assertNotNull(invalid.getBody());
+        assertTrue(invalid.getBody().contains("message"));
+        assertEquals(0, reservations.count());
+
+        String missingPartRequest = """
+                {"lines":[
+                  {"partId":"P-100","quantity":1,"requestId":"valid-line"},
+                  {"partId":"MISSING","quantity":1,"requestId":"missing-part-line"}
+                ]}
+                """;
+        ResponseEntity<String> missingPart = restTemplate.postForEntity(
+                url, requestEntity(missingPartRequest), String.class);
+        assertEquals(HttpStatus.NOT_FOUND, missingPart.getStatusCode());
+        assertEquals(0, reservations.count());
+    }
+
+    @Test
+    void jobContextAvailabilityRejectsMissingAndNonScheduledJobsWithApiError() {
+        String baseUrl = "http://localhost:" + port + "/api/jobs/";
+        ResponseEntity<String> missing = restTemplate.getForEntity(
+                baseUrl + "999999999/parts/P-100/availability", String.class);
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
+        assertTrue(missing.getBody().contains("message"));
+
+        LocalDateTime start = LocalDateTime.now().plusDays(3);
+        Job cancelled = jobs.save(new Job(
+                null, 1L, "Cancelled test job", start, start.plusHours(1), JobStatus.CANCELLED));
+        ResponseEntity<String> notScheduled = restTemplate.getForEntity(
+                baseUrl + cancelled.getId() + "/parts/P-100/availability", String.class);
+        assertEquals(HttpStatus.BAD_REQUEST, notScheduled.getStatusCode());
+        assertTrue(notScheduled.getBody().contains("message"));
+        assertEquals(0, reservations.count());
+    }
+
+    @Test
+    void batchInfrastructureFailureReturnsApiErrorAndRollsBackSuccessfulEarlierLine() {
+        Job job = jobs.findAll().get(0);
+        String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations/batch";
+        AtomicInteger activeReservationReads = new AtomicInteger();
+        doAnswer(invocation -> {
+            if (activeReservationReads.incrementAndGet() == 2) {
+                throw new QueryTimeoutException("simulated batch stock-query failure");
+            }
+            return java.util.List.of();
+        }).when(reservations).findByPartIdAndStatus(eq("P-100"), any());
+
+        String request = """
+                {"lines":[
+                  {"partId":"P-100","quantity":1,"requestId":"failure-after-first-save"},
+                  {"partId":"P-100","quantity":1,"requestId":"failure-on-second-line"}
+                ]}
+                """;
+        ResponseEntity<String> response = restTemplate.postForEntity(
+                url, requestEntity(request), String.class);
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().contains("message"));
+        assertEquals(0, reservations.count());
+    }
+
+    private HttpEntity<String> requestEntity(String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return new HttpEntity<>(body, headers);
+    }
+
+    @Test
     void invalidQuantitiesAreRejectedWithoutCreatingReservations() {
         Job job = jobs.findAll().get(0);
         String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations";
@@ -123,6 +298,16 @@ class PartsReservationApiTest {
                 url, tooLargeRequest, String.class);
         assertEquals(HttpStatus.BAD_REQUEST, tooLargeResponse.getStatusCode());
 
+        Map<String, Object> maximumRequest = Map.of(
+                "partId", "P-100",
+                "quantity", Integer.MAX_VALUE,
+                "requestId", "maximum-accepted-quantity");
+        ResponseEntity<String> maximumResponse = restTemplate.postForEntity(
+                url, maximumRequest, String.class);
+        assertEquals(HttpStatus.CONFLICT, maximumResponse.getStatusCode());
+        assertTrue(maximumResponse.getBody().contains("requested 2147483647, available 1"));
+        assertEquals(0, reservations.count());
+
         String missingQuantityRequest = """
                 {"partId":"P-100","userId":"dispatcher","requestId":"missing-quantity"}
                 """;
@@ -144,6 +329,25 @@ class PartsReservationApiTest {
                 new HttpEntity<>(fractionalRequest, headers),
                 String.class);
         assertEquals(HttpStatus.BAD_REQUEST, fractionalResponse.getStatusCode());
+        assertEquals(0, reservations.count());
+    }
+
+    @Test
+    void legacySingleLineShortageStillReturnsConflictApiError() {
+        Job job = jobs.findAll().get(0);
+        String url = "http://localhost:" + port + "/api/jobs/" + job.getId() + "/reservations";
+        Map<String, Object> request = Map.of(
+                "partId", "P-100",
+                "quantity", 2,
+                "userId", "client-controlled-value",
+                "requestId", "legacy-shortage");
+
+        ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
+
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().contains("message"));
+        assertTrue(response.getBody().contains("requested 2, available 1"));
         assertEquals(0, reservations.count());
     }
 }

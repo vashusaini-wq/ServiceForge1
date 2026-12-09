@@ -28,8 +28,9 @@ The API runs on `http://localhost:8080`. Key endpoints:
 - `GET /api/technicians/availability?startTime=...&endTime=...` — check a proposed time window using existing travel-buffer rules
 - `GET /api/jobs` and `GET /api/jobs/{id}` — list jobs or look one up by numeric ID
 - `POST /api/jobs` — book a new job (`{ "technicianId": 1, "customerName": "...", "startTime": "2026-07-10T09:00:00", "endTime": "2026-07-10T11:00:00" }`)
-- `GET /api/parts` and `GET /api/parts/{partId}/availability` — read stock
-- `POST /api/jobs/{jobId}/reservations` — reserve available stock with a request ID
+- `GET /api/parts` and `GET /api/jobs/{jobId}/parts/{partId}/availability` — read stock for a scheduled job
+- `POST /api/jobs/{jobId}/reservations` — reserve one available part with a request ID (single-line compatibility)
+- `POST /api/jobs/{jobId}/reservations/batch` — reserve independent part lines in one transaction
 
 ### Frontend (Angular)
 ```bash

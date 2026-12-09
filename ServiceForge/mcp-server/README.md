@@ -42,13 +42,13 @@ The included `.vscode/mcp.json` configures this server for VS Code. Open the `Se
 | Primitive | Name / URI | Use |
 |---|---|---|
 | Tool | `get_technician_availability` | Check whether a technician or eligible technicians are free for an existing job's window. Uses the backend's 45-minute buffer. |
-| Tool | `get_part_stock` | Check live on-hand and available quantities for an exact SKU. Resolve a part name with the catalog resource first. |
+| Tool | `get_part_stock` | Check live on-hand and available quantities for an exact SKU in an existing scheduled job. Requires job ID; resolve a part name with the catalog resource first. |
 | Tool | `reserve_part_for_job` | The only write. Requires positive quantity, job ID, SKU, and `confirmed: true` after explicit human confirmation. |
 | Resource | `serviceforge://catalog/parts` | Current part SKUs, names, on-hand quantities, and available quantities. |
 | Resource | `serviceforge://session/dispatch-brief` | Scheduled jobs overlapping 12:00–17:00 local time, assigned technicians, and active reservations. Omits customer details and remains below 2 KB. |
 | Prompt | `prep-job-dispatch(jobId)` | User-invoked workflow: read the brief, check availability and stock, and wait for confirmation before reserving. |
 
-Tool inputs are schema-validated before a request is sent. ServiceForge 400, 404, and 409 responses are returned as actionable messages; the reservation endpoint remains the source of truth for stock and job validity.
+Tool inputs are schema-validated before a request is sent. Stock checks use `GET /api/jobs/{jobId}/parts/{partId}/availability`; confirmed reservations use the batch endpoint with one request-ID-bearing line. ServiceForge 400, 404, and 409 responses are returned as actionable messages; the backend remains the source of truth for stock and job validity.
 
 ## Backend compatibility notes
 
