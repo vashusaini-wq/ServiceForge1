@@ -1,0 +1,362 @@
+﻿[
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\controller\\ApiExceptionHandler.java",
+        "Type":  "Java",
+        "Lines":  61
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\controller\\ChatController.java",
+        "Type":  "Java",
+        "Lines":  31
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\controller\\JobController.java",
+        "Type":  "Java",
+        "Lines":  47
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\controller\\PartController.java",
+        "Type":  "Java",
+        "Lines":  30
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\controller\\ReservationController.java",
+        "Type":  "Java",
+        "Lines":  74
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\controller\\TechnicianController.java",
+        "Type":  "Java",
+        "Lines":  50
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\data\\ChatPendingReservationRepository.java",
+        "Type":  "Java",
+        "Lines":  10
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\data\\JobRepository.java",
+        "Type":  "Java",
+        "Lines":  8
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\data\\PartRepository.java",
+        "Type":  "Java",
+        "Lines":  13
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\data\\ReservationRepository.java",
+        "Type":  "Java",
+        "Lines":  12
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\data\\SeedDataInitializer.java",
+        "Type":  "Java",
+        "Lines":  58
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\data\\TechnicianRepository.java",
+        "Type":  "Java",
+        "Lines":  13
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\ApiError.java",
+        "Type":  "Java",
+        "Lines":  10
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\BatchReservationLineRequest.java",
+        "Type":  "Java",
+        "Lines":  36
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\BatchReservationRequest.java",
+        "Type":  "Java",
+        "Lines":  17
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\BatchReservationResponse.java",
+        "Type":  "Java",
+        "Lines":  14
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\BookJobRequest.java",
+        "Type":  "Java",
+        "Lines":  38
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\ChatContextMessage.java",
+        "Type":  "Java",
+        "Lines":  16
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\ChatTurnRequest.java",
+        "Type":  "Java",
+        "Lines":  17
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\ChatTurnResponse.java",
+        "Type":  "Java",
+        "Lines":  16
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\CreateReservationRequest.java",
+        "Type":  "Java",
+        "Lines":  36
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\PartAvailability.java",
+        "Type":  "Java",
+        "Lines":  25
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\ProposalActionRequest.java",
+        "Type":  "Java",
+        "Lines":  8
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\ReservationLineResult.java",
+        "Type":  "Java",
+        "Lines":  42
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\dto\\ReservationSummary.java",
+        "Type":  "Java",
+        "Lines":  4
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\model\\ChatPendingReservation.java",
+        "Type":  "Java",
+        "Lines":  51
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\model\\Job.java",
+        "Type":  "Java",
+        "Lines":  60
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\model\\JobStatus.java",
+        "Type":  "Java",
+        "Lines":  6
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\model\\Part.java",
+        "Type":  "Java",
+        "Lines":  32
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\model\\PendingReservationStatus.java",
+        "Type":  "Java",
+        "Lines":  8
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\model\\Reservation.java",
+        "Type":  "Java",
+        "Lines":  70
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\model\\ReservationStatus.java",
+        "Type":  "Java",
+        "Lines":  4
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\model\\Technician.java",
+        "Type":  "Java",
+        "Lines":  37
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\ChatOrchestrator.java",
+        "Type":  "Java",
+        "Lines":  201
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\InsufficientStockException.java",
+        "Type":  "Java",
+        "Lines":  6
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\InvalidReservationRequestException.java",
+        "Type":  "Java",
+        "Lines":  6
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\McpStdioClient.java",
+        "Type":  "Java",
+        "Lines":  97
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\OpenAiChatClient.java",
+        "Type":  "Java",
+        "Lines":  90
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\PartsReservationService.java",
+        "Type":  "Java",
+        "Lines":  257
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\ReservationCritic.java",
+        "Type":  "Java",
+        "Lines":  6
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\ReservationCriticUnavailableException.java",
+        "Type":  "Java",
+        "Lines":  6
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\ResourceNotFoundException.java",
+        "Type":  "Java",
+        "Lines":  6
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\RuleBasedReservationCritic.java",
+        "Type":  "Java",
+        "Lines":  16
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\service\\TechnicianAvailabilityService.java",
+        "Type":  "Java",
+        "Lines":  87
+    },
+    {
+        "File":  "backend\\src\\main\\java\\com\\serviceforge\\ServiceForgeApplication.java",
+        "Type":  "Java",
+        "Lines":  23
+    },
+    {
+        "File":  "backend\\src\\test\\java\\com\\serviceforge\\controller\\PartsReservationApiTest.java",
+        "Type":  "Java",
+        "Lines":  386
+    },
+    {
+        "File":  "backend\\src\\test\\java\\com\\serviceforge\\service\\ChatOrchestratorTest.java",
+        "Type":  "Java",
+        "Lines":  239
+    },
+    {
+        "File":  "backend\\src\\test\\java\\com\\serviceforge\\service\\OpenAiChatClientTest.java",
+        "Type":  "Java",
+        "Lines":  36
+    },
+    {
+        "File":  "backend\\src\\test\\java\\com\\serviceforge\\service\\PartsReservationServiceTest.java",
+        "Type":  "Java",
+        "Lines":  174
+    },
+    {
+        "File":  "backend\\src\\test\\java\\com\\serviceforge\\service\\PartsReservationServiceUnitTest.java",
+        "Type":  "Java",
+        "Lines":  270
+    },
+    {
+        "File":  "backend\\src\\test\\java\\com\\serviceforge\\service\\PostgresReservationConcurrencyTest.java",
+        "Type":  "Java",
+        "Lines":  265
+    },
+    {
+        "File":  "backend\\src\\test\\java\\com\\serviceforge\\service\\TechnicianAvailabilityServiceTest.java",
+        "Type":  "Java",
+        "Lines":  98
+    },
+    {
+        "File":  "frontend\\src\\app\\chat\\chat.component.css",
+        "Type":  "CSS",
+        "Lines":  12
+    },
+    {
+        "File":  "frontend\\src\\app\\chat\\chat.component.html",
+        "Type":  "HTML",
+        "Lines":  31
+    },
+    {
+        "File":  "frontend\\src\\app\\chat\\chat.component.ts",
+        "Type":  "TS",
+        "Lines":  77
+    },
+    {
+        "File":  "frontend\\src\\app\\models\\chat.model.ts",
+        "Type":  "TS",
+        "Lines":  23
+    },
+    {
+        "File":  "frontend\\src\\app\\models\\job.model.ts",
+        "Type":  "TS",
+        "Lines":  15
+    },
+    {
+        "File":  "frontend\\src\\app\\models\\technician.model.ts",
+        "Type":  "TS",
+        "Lines":  5
+    },
+    {
+        "File":  "frontend\\src\\app\\services\\chat.service.ts",
+        "Type":  "TS",
+        "Lines":  19
+    },
+    {
+        "File":  "frontend\\src\\app\\services\\technician.service.ts",
+        "Type":  "TS",
+        "Lines":  20
+    },
+    {
+        "File":  "frontend\\src\\app\\technician-calendar\\technician-calendar.component.css",
+        "Type":  "CSS",
+        "Lines":  17
+    },
+    {
+        "File":  "frontend\\src\\app\\technician-calendar\\technician-calendar.component.html",
+        "Type":  "HTML",
+        "Lines":  43
+    },
+    {
+        "File":  "frontend\\src\\app\\technician-calendar\\technician-calendar.component.ts",
+        "Type":  "TS",
+        "Lines":  65
+    },
+    {
+        "File":  "frontend\\src\\app\\app.component.css",
+        "Type":  "CSS",
+        "Lines":  3
+    },
+    {
+        "File":  "frontend\\src\\app\\app.component.html",
+        "Type":  "HTML",
+        "Lines":  5
+    },
+    {
+        "File":  "frontend\\src\\app\\app.component.ts",
+        "Type":  "TS",
+        "Lines":  9
+    },
+    {
+        "File":  "frontend\\src\\app\\app.module.ts",
+        "Type":  "TS",
+        "Lines":  22
+    },
+    {
+        "File":  "frontend\\src\\environments\\environment.ts",
+        "Type":  "TS",
+        "Lines":  4
+    },
+    {
+        "File":  "frontend\\src\\index.html",
+        "Type":  "HTML",
+        "Lines":  12
+    },
+    {
+        "File":  "frontend\\src\\main.ts",
+        "Type":  "TS",
+        "Lines":  4
+    },
+    {
+        "File":  "frontend\\src\\styles.css",
+        "Type":  "CSS",
+        "Lines":  40
+    },
+    {
+        "File":  "mcp-server\\src\\index.ts",
+        "Type":  "MCP-TS",
+        "Lines":  456
+    }
+]

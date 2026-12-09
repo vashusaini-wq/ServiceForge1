@@ -1,0 +1,27 @@
+﻿[
+    {
+        "Name":  "Java",
+        "Count":  52,
+        "TotalLines":  3223
+    },
+    {
+        "Name":  "CSS",
+        "Count":  4,
+        "TotalLines":  72
+    },
+    {
+        "Name":  "HTML",
+        "Count":  4,
+        "TotalLines":  91
+    },
+    {
+        "Name":  "TS",
+        "Count":  11,
+        "TotalLines":  263
+    },
+    {
+        "Name":  "MCP-TS",
+        "Count":  1,
+        "TotalLines":  456
+    }
+]
