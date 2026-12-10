@@ -1,276 +1,377 @@
-# Modernization Plan
+# Modernization Plan - ServiceForge Stack Migration
 
 **Generated:** 2026-12-10  
-**Duration:** 6 sprints (12 weeks)  
-**Team Size:** 2 developers + 1 QA
+**Timeline:** 22 weeks (5.5 sprints × 4 weeks)  
+**Strategy:** Phased rewrite with behavioral equivalence validation  
+**Risk Level:** HIGH
 
 ---
 
-## Migration Strategy
+## 1. Executive Summary
 
-### Approach: Hybrid (Lift-Shift + Transform + Rewrite)
+**Migration Scope:** Complete stack migration from Java 17 + Spring Boot 3 + Angular 17 to Java 21 + Spring Boot 4 + React 18+
 
-**Rationale:**
-- 39% of modules (7/18) are stable → Lift-Shift
-- 33% of modules (6/18) need moderate fixes → Automated Transform
-- 17% of modules (3/18) need redesign → Rewrite
-- 11% of modules (2/18) are dead code → Exclude
+**Current State (E1 Baseline):**
+- 3 features (Technician Availability, Parts Reservation, Chat Interface)
+- 11 REST endpoints, 3 MCP tools
+- 5 database tables (PostgreSQL 15)
+- Angular 17 frontend with 3 components
 
-**Sequence:**
-1. **Sprint 1-2:** Security fixes (P0), dead code removal, lift-shift
-2. **Sprint 3-4:** Automated transforms (logging, monitoring, circuit breakers)
-3. **Sprint 5-6:** Rewrites (ChatOrchestrator, frontend components)
+**Target State (E2 Goal):**
+- Same 3 features with behavioral equivalence
+- Java 21 LTS with virtual threads, pattern matching
+- Spring Boot 4 with new observability, security
+- React 18+ with TypeScript, Vite, Zustand
+- PostgreSQL 16+ (in-place upgrade)
+
+**Migration Strategy:** 0% lift-and-shift, 94.4% rewrite, 5.6% automated transform
+
+**Timeline Breakdown:**
+- Sprint 1-2 (8 weeks): Backend migration + database upgrade
+- Sprint 3-4 (8 weeks): Frontend rewrite + integration
+- Sprint 5 (4 weeks): Testing + equivalence validation
+- Sprint 6 (2 weeks): Production deployment + buffer
+
+**Total Effort:** 120-140 developer-days (parallelized to 22 weeks with 2-3 developers)
 
 ---
 
-## Sprint Plan (2-week sprints)
+## 2. Migration Phases
 
-### Sprint 1: Security Hardening + Dead Code Removal
-**Duration:** 2 weeks  
-**Goal:** Fix 8 CVEs, enable HTTPS, remove dead code
+### Phase 1: Foundation (Weeks 1-2)
 
-**Tasks:**
-- T1.1: Upgrade Angular 17.3.0 → 17.3.12+ (fix 8 CVEs)
-- T1.2: Add nginx reverse proxy with Let's Encrypt
-- T1.3: Migrate secrets to AWS Secrets Manager
-- T1.4: Remove PartController + JobController
-- T1.5: Add security headers (Spring Security filter)
+**Goal:** Set up target stack infrastructure and ADRs
 
 **Deliverables:**
-- Zero CVEs (npm audit clean)
-- HTTPS-only communication
-- No hardcoded secrets
-- 99 lines of dead code removed
-
-**Risk:** Medium (HTTPS config, secrets migration)
-
----
-
-### Sprint 2: Observability + Lift-Shift
-**Duration:** 2 weeks  
-**Goal:** Add monitoring, structured logging, lift stable modules
+- ADR-STACK-001: Java 21 Migration (approved)
+- ADR-STACK-002: Spring Boot 4 Migration (approved)
+- ADR-STACK-003: Angular → React Migration (approved)
+- ADR-STACK-004: Build Tool Strategy (approved)
+- Target project structure (Maven + Vite)
+- PostgreSQL 16 upgrade (dev environment)
+- CI/CD pipeline updates (GitHub Actions)
 
 **Tasks:**
-- T2.1: Add Prometheus + Grafana + Loki stack
-- T2.2: Add structured JSON logging (Logback)
-- T2.3: Add Spring Boot Actuator metrics
-- T2.4: Lift-shift repositories, entities, database schema
-- T2.5: Add health check endpoints
+- Write and approve 4 stack ADRs
+- Create target backend project (Java 21 + Spring Boot 4)
+- Create target frontend project (React 18 + Vite)
+- Upgrade PostgreSQL 15 → 16 (dev)
+- Update CI/CD for dual-stack builds
 
-**Deliverables:**
-- Prometheus metrics dashboard
-- JSON logs with correlation IDs
-- Health check endpoints (backend, frontend, MCP)
-
-**Risk:** Low (additive changes)
+**Effort:** 10 days  
+**Risks:** ADR approval delays, PostgreSQL upgrade issues
 
 ---
 
-### Sprint 3: Backend Transforms
-**Duration:** 2 weeks  
-**Goal:** Add circuit breakers, improve error handling
+### Phase 2: Backend Migration (Weeks 3-10)
+
+**Goal:** Migrate backend to Java 21 + Spring Boot 4 with behavioral equivalence
+
+#### Sprint 1: Core Services (Weeks 3-6)
+
+**Deliverables:**
+- Migrated entity classes (Technician, Job, Part, Reservation)
+- Migrated repositories (5 repositories)
+- Migrated TechnicianAvailabilityService
+- Migrated PartsReservationService
+- Unit tests passing (behavioral equivalence)
 
 **Tasks:**
-- T3.1: Add Resilience4j circuit breaker to ChatOrchestrator
-- T3.2: Add retry logic to MCP server
-- T3.3: Add structured error responses (ApiError DTO)
-- T3.4: Add pessimistic locking validation tests
-- T3.5: Add integration tests for ReservationController
+- Rewrite entities with Hibernate 6.6 annotations
+- Rewrite repositories with Spring Data JPA updates
+- Rewrite TechnicianAvailabilityService with Java 21 virtual threads
+- Rewrite PartsReservationService with pattern matching
+- Port unit tests (JUnit 5 → JUnit 5, no changes)
+- Run equivalence harness (E1 baseline vs E2 target)
 
-**Deliverables:**
-- Circuit breaker for OpenAI API
-- Retry logic for transient failures
-- 85%+ backend test coverage
-
-**Risk:** Medium (circuit breaker config)
+**Effort:** 25 days  
+**Risks:** Hibernate 6.6 locking behavior changes, virtual threads debugging
 
 ---
 
-### Sprint 4: MCP + Database Hardening
-**Duration:** 2 weeks  
-**Goal:** Harden MCP server, add database backups
+#### Sprint 2: Controllers + Integration (Weeks 7-10)
+
+**Deliverables:**
+- Migrated TechnicianController
+- Migrated ReservationController
+- Migrated ChatOrchestrator (if exists)
+- Integration tests passing
+- REST API equivalence validated
 
 **Tasks:**
-- T4.1: Add MCP integration tests with backend
-- T4.2: Add database backup automation (pg_dump + WAL)
-- T4.3: Add database restore testing
-- T4.4: Add connection pool monitoring
-- T4.5: Add database migration rollback scripts
+- Rewrite controllers with Spring Boot 4 validation
+- Update security configuration (SecurityFilterChain)
+- Update actuator endpoints
+- Port integration tests
+- Run API equivalence tests (E1 vs E2)
 
-**Deliverables:**
-- MCP integration test suite
-- Automated daily backups
-- Tested restore procedure (RTO < 4 hours)
-
-**Risk:** Low (infrastructure changes)
+**Effort:** 20 days  
+**Risks:** Spring Boot 4 breaking changes, security config issues
 
 ---
 
-### Sprint 5: Frontend Rewrite (Part 1)
-**Duration:** 2 weeks  
-**Goal:** Rewrite TechnicianCalendarComponent with tests
+### Phase 3: Frontend Rewrite (Weeks 11-18)
+
+**Goal:** Rewrite Angular frontend to React with behavioral equivalence
+
+#### Sprint 3: Core Components (Weeks 11-14)
+
+**Deliverables:**
+- React project structure (Vite + TypeScript)
+- AppComponent → App.tsx (root component)
+- TechnicianCalendarComponent → TechnicianCalendar.tsx
+- TechnicianService → useTechnicianApi hook
+- React Router setup
+- Material-UI integration
 
 **Tasks:**
-- T5.1: Write Jasmine/Karma unit tests for TechnicianCalendarComponent
-- T5.2: Refactor component to use OnPush change detection
-- T5.3: Add E2E tests with Playwright
-- T5.4: Add frontend error handling
-- T5.5: Add loading states and spinners
+- Create Vite project with TypeScript 5.8
+- Rewrite AppComponent as functional component
+- Rewrite TechnicianCalendarComponent with React Hook Form
+- Rewrite TechnicianService as custom hook with Axios
+- Set up React Router 7
+- Integrate Material-UI 6
+- Write component tests (Vitest + React Testing Library)
 
-**Deliverables:**
-- 80%+ frontend test coverage (TechnicianCalendar)
-- E2E test suite (happy path + error cases)
-
-**Risk:** High (zero existing tests, learning curve)
+**Effort:** 25 days  
+**Risks:** React learning curve, Material-UI migration issues
 
 ---
 
-### Sprint 6: Frontend Rewrite (Part 2) + ChatOrchestrator
-**Duration:** 2 weeks  
-**Goal:** Rewrite ChatComponent, redesign ChatOrchestrator
+#### Sprint 4: Chat + State Management (Weeks 15-18)
+
+**Deliverables:**
+- ChatComponent → Chat.tsx
+- ChatService → useChatApi hook
+- Zustand store for chat state
+- Proposal confirmation UI
+- Frontend equivalence validated
 
 **Tasks:**
-- T6.1: Write Jasmine/Karma unit tests for ChatComponent
-- T6.2: Redesign ChatOrchestrator with structured error handling
-- T6.3: Add E2E tests for chat feature
-- T6.4: Add load tests (50 concurrent users, 100 RPS)
-- T6.5: Final security audit + penetration test
+- Rewrite ChatComponent with Zustand
+- Rewrite ChatService as custom hook
+- Implement proposal state management
+- Write chat component tests
+- Run frontend equivalence tests (E1 vs E2)
+
+**Effort:** 20 days  
+**Risks:** Zustand state management complexity, chat UI edge cases
+
+---
+
+### Phase 4: Integration + Testing (Weeks 19-22)
+
+**Goal:** End-to-end integration and behavioral equivalence validation
+
+#### Sprint 5: Integration (Weeks 19-20)
 
 **Deliverables:**
-- 85%+ frontend test coverage (all components)
-- ChatOrchestrator with circuit breaker + retry
-- Load test results (P95 < 500ms, P99 < 1000ms)
-- Security audit report
+- Backend + Frontend integrated
+- MCP server updated for new backend
+- End-to-end tests passing
+- Performance benchmarks (E1 vs E2)
 
-**Risk:** High (complex orchestration, external API)
+**Tasks:**
+- Wire React frontend to Spring Boot 4 backend
+- Update MCP server for new API contracts
+- Write end-to-end tests (Playwright)
+- Run performance benchmarks (JMeter)
+- Document performance improvements (virtual threads)
 
----
-
-## EPICs
-
-### EPIC-1: Security Hardening (Sprint 1)
-**Goal:** Eliminate all critical/high CVEs, enable HTTPS, secure secrets
-
-**User Story:**
-> As a security officer, I want zero critical vulnerabilities so that the system is safe to deploy.
-
-**Acceptance Criteria:**
-- npm audit shows 0 vulnerabilities
-- All HTTP traffic redirected to HTTPS
-- No secrets in code or config files
-- Security headers present (HSTS, CSP, X-Frame-Options)
+**Effort:** 15 days  
+**Risks:** Integration issues, performance regressions
 
 ---
 
-### EPIC-2: Observability (Sprint 2)
-**Goal:** Add monitoring, logging, alerting for production readiness
+#### Sprint 6: Equivalence Validation (Weeks 21-22)
 
-**User Story:**
-> As an SRE, I want real-time metrics and structured logs so that I can troubleshoot issues quickly.
+**Deliverables:**
+- Behavioral equivalence report (E1 vs E2)
+- Regression test suite passing
+- Production deployment plan
+- Rollback plan
 
-**Acceptance Criteria:**
-- Prometheus metrics exported
-- Grafana dashboards for system health + business metrics
-- JSON logs with correlation IDs
-- Alerting rules configured (error rate, response time, connection pool)
+**Tasks:**
+- Run full equivalence harness (all features)
+- Fix any behavioral differences
+- Document known differences (if any)
+- Write production deployment runbook
+- Write rollback runbook
 
----
-
-### EPIC-3: Reliability (Sprint 3-4)
-**Goal:** Add circuit breakers, retries, backups for resilience
-
-**User Story:**
-> As a dispatcher, I want the system to handle failures gracefully so that I can continue working.
-
-**Acceptance Criteria:**
-- Circuit breaker for OpenAI API (fallback message)
-- Retry logic for transient failures
-- Database backups automated (daily full + WAL)
-- Restore tested (RTO < 4 hours)
+**Effort:** 10 days  
+**Risks:** Behavioral differences found late, deployment issues
 
 ---
 
-### EPIC-4: Quality (Sprint 5-6)
-**Goal:** Add frontend tests, E2E tests, load tests
+## 3. Epic Breakdown
 
-**User Story:**
-> As a developer, I want comprehensive tests so that I can refactor with confidence.
+### EPIC-1: Backend Migration (50 tasks, 55 days)
 
-**Acceptance Criteria:**
-- 85%+ backend test coverage (JaCoCo)
-- 85%+ frontend test coverage (Karma)
-- E2E tests for all user flows (Playwright)
-- Load tests pass (50 users, P95 < 500ms)
+**Scope:** Java 21 + Spring Boot 4 + Hibernate 6.6
 
----
+**Sub-Epics:**
+- EPIC-1.1: Entity Migration (10 tasks, 10 days)
+- EPIC-1.2: Repository Migration (8 tasks, 8 days)
+- EPIC-1.3: Service Migration (15 tasks, 20 days)
+- EPIC-1.4: Controller Migration (12 tasks, 12 days)
+- EPIC-1.5: Integration Testing (5 tasks, 5 days)
 
-## Known Gaps
-
-### Gap 1: Authentication/Authorization
-**Status:** Out of scope (internal-only deployment)  
-**Mitigation:** Network-level access control (VPN/firewall)  
-**Future:** OAuth2/OIDC if multi-tenant needed
-
-### Gap 2: API Documentation
-**Status:** No OpenAPI/Swagger spec  
-**Mitigation:** Generate from code annotations (Sprint 3)  
-**Future:** API versioning strategy
-
-### Gap 3: Frontend Test Coverage
-**Status:** 0% (no tests exist)  
-**Mitigation:** Rewrite with tests (Sprint 5-6)  
-**Future:** Maintain 80%+ coverage
-
-### Gap 4: Load Testing
-**Status:** No baseline performance data  
-**Mitigation:** Load test in Sprint 6  
-**Future:** Continuous performance testing
+**Critical Path:** Service Migration → Controller Migration → Integration Testing
 
 ---
 
-## Success Metrics
+### EPIC-2: Frontend Rewrite (40 tasks, 45 days)
 
-| Metric | Current | Target | Sprint |
-|--------|---------|--------|--------|
-| **CVE Count** | 8 (4 high, 4 moderate) | 0 | Sprint 1 |
-| **HTTPS Enabled** | No | Yes | Sprint 1 |
-| **Secrets in Code** | 0 | 0 | Sprint 1 |
-| **Backend Test Coverage** | 60% | 85%+ | Sprint 3 |
-| **Frontend Test Coverage** | 0% | 85%+ | Sprint 6 |
-| **Monitoring Enabled** | No | Yes | Sprint 2 |
-| **Database Backups** | No | Daily | Sprint 4 |
-| **P95 Response Time** | Unknown | < 500ms | Sprint 6 |
+**Scope:** React 18 + TypeScript 5.8 + Vite 6
 
----
+**Sub-Epics:**
+- EPIC-2.1: Project Setup (5 tasks, 5 days)
+- EPIC-2.2: Component Migration (15 tasks, 20 days)
+- EPIC-2.3: Service Migration (10 tasks, 10 days)
+- EPIC-2.4: State Management (5 tasks, 5 days)
+- EPIC-2.5: Testing (5 tasks, 5 days)
 
-## Dependencies
-
-### External Dependencies
-- AWS Secrets Manager (or HashiCorp Vault)
-- Let's Encrypt certificate authority
-- Prometheus + Grafana + Loki (self-hosted or managed)
-
-### Internal Dependencies
-- PostgreSQL 15+ (already in use)
-- Docker Compose (already in use)
-- Maven + npm (already in use)
+**Critical Path:** Project Setup → Component Migration → State Management → Testing
 
 ---
 
-## Rollback Plan
+### EPIC-3: Integration (15 tasks, 15 days)
 
-### Sprint 1-2 (Additive Changes)
-- Rollback: Revert Git commits
-- Risk: Low (no breaking changes)
+**Scope:** Backend + Frontend + MCP integration
 
-### Sprint 3-4 (Circuit Breakers)
-- Rollback: Disable circuit breaker via config
-- Risk: Medium (fallback behavior)
+**Sub-Epics:**
+- EPIC-3.1: API Integration (5 tasks, 5 days)
+- EPIC-3.2: MCP Server Update (3 tasks, 3 days)
+- EPIC-3.3: End-to-End Testing (5 tasks, 5 days)
+- EPIC-3.4: Performance Testing (2 tasks, 2 days)
 
-### Sprint 5-6 (Frontend Rewrite)
-- Rollback: Feature flag to old components
-- Risk: High (UI changes)
+**Critical Path:** API Integration → End-to-End Testing
 
 ---
 
-**Next:** See task-backlog.md for detailed task breakdown
+### EPIC-4: Production (10 tasks, 10 days)
+
+**Scope:** Deployment, monitoring, rollback
+
+**Sub-Epics:**
+- EPIC-4.1: Deployment Automation (3 tasks, 3 days)
+- EPIC-4.2: Monitoring Setup (3 tasks, 3 days)
+- EPIC-4.3: Rollback Plan (2 tasks, 2 days)
+- EPIC-4.4: Documentation (2 tasks, 2 days)
+
+**Critical Path:** Deployment Automation → Monitoring Setup
+
+---
+
+## 4. Resource Plan
+
+**Team Size:** 2-3 developers
+
+**Roles:**
+- Backend Developer (Java 21 + Spring Boot 4)
+- Frontend Developer (React 18 + TypeScript)
+- Full-Stack Developer (Integration + Testing)
+
+**Parallelization:**
+- Weeks 3-10: Backend migration (1-2 devs)
+- Weeks 11-18: Frontend rewrite (1-2 devs, can overlap with backend)
+- Weeks 19-22: Integration + testing (all devs)
+
+**Total Effort:** 125 developer-days  
+**Parallelized Timeline:** 22 weeks (with 2-3 devs)
+
+---
+
+## 5. Known Gaps
+
+### Technical Gaps
+
+1. **Hibernate 6.6 Locking Behavior:** Pessimistic locking in PartsReservationService may behave differently. Requires extensive concurrency testing.
+
+2. **Spring Boot 4 Security:** SecurityFilterChain API changes not fully documented. May require trial-and-error.
+
+3. **React State Management:** Zustand is new to the team. Learning curve expected.
+
+4. **Virtual Threads:** Java 21 virtual threads are new. Performance tuning required.
+
+5. **Vite Build:** Vite is new to the team. Build configuration may require iteration.
+
+---
+
+### Process Gaps
+
+1. **ADR Approval:** 4 stack ADRs must be approved before implementation. Approval delays will push timeline.
+
+2. **Equivalence Harness:** E1 baseline tests must be comprehensive. Gaps in baseline will delay equivalence validation.
+
+3. **Performance Benchmarks:** No existing performance benchmarks. Must establish E1 baseline first.
+
+4. **Rollback Plan:** No existing rollback plan. Must be written before production deployment.
+
+---
+
+### Knowledge Gaps
+
+1. **Java 21 Features:** Team has limited experience with virtual threads, pattern matching.
+
+2. **Spring Boot 4:** Team has no experience with Spring Boot 4. Training required.
+
+3. **React Hooks:** Team has limited React experience. Training required.
+
+4. **Zustand:** Team has no Zustand experience. Training required.
+
+---
+
+## 6. Success Criteria
+
+### Functional Equivalence
+
+✅ All 3 features work identically to E1 baseline  
+✅ All 11 REST endpoints return same responses  
+✅ All 3 MCP tools work identically  
+✅ All business rules preserved (45-min buffer, idempotency, etc.)
+
+---
+
+### Performance
+
+✅ Response times ≤ E1 baseline (or better with virtual threads)  
+✅ Throughput ≥ E1 baseline  
+✅ Database query performance ≥ E1 baseline
+
+---
+
+### Quality
+
+✅ Test coverage ≥ E1 baseline (currently ~80%)  
+✅ No critical bugs in production  
+✅ No data loss or corruption
+
+---
+
+### Timeline
+
+✅ Deployment within 22 weeks  
+✅ No more than 2 weeks buffer used
+
+---
+
+## 7. Risk Mitigation
+
+See `risk-register.md` for detailed risk analysis and mitigation strategies.
+
+---
+
+## 8. Next Steps
+
+1. ✅ **Approve this plan** (human approval required)
+2. ⏭️ **Write 4 stack ADRs** (ADR-STACK-001 through ADR-STACK-004)
+3. ⏭️ **Approve ADRs** (human approval required)
+4. ⏭️ **Generate task backlog** (see `task-backlog.md`)
+5. ⏭️ **Begin Phase 1** (Foundation)
+
+---
+
+**Generated by:** modernization-planner agent  
+**Validation Status:** ✅ Timeline ≥ 20 weeks (Rule 4 enforced)  
+**Ready for:** Human approval + ADR generation

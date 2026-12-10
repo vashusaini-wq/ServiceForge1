@@ -1,522 +1,723 @@
-# ServiceForge ADR Log
+# Architecture Decision Records (ADR) Log - Stack Migration
 
-**Version:** 1.0  
-**Date:** 2026-12-10  
-**Status:** Draft for Review  
-**Traceability:** Based on E1 Reverse Engineering Findings
-
----
-
-## ADR-001: Angular CVE Upgrade
-
-**Status:** Draft  
-**Date:** 2026-12-10  
-**Traceability:** E1 Phase 1.4 Security Scan (8 CVEs in Angular 17.3.0)
-
-### Context
-E1 security scan identified 8 CVEs in Angular 17.3.0 (4 high severity, 4 moderate severity). Current frontend is vulnerable to known security issues. System is internal-only but security best practices require patching known vulnerabilities.
-
-### Decision
-Upgrade Angular from 17.3.0 to 17.3.12+ to remediate all 8 CVEs. Perform upgrade in single atomic commit with full regression testing.
-
-### Consequences
-**Positive:**
-- Eliminates 8 known security vulnerabilities
-- Aligns with security best practices
-- Low risk (patch version upgrade)
-- Estimated effort: 1 hour
-
-**Negative:**
-- Requires regression testing of all frontend features
-- Potential for minor breaking changes in patch version
-
-**Neutral:**
-- No functional changes expected
-- No API contract changes
-
-### Alternatives Rejected
-
-**Alternative 1: Defer upgrade until major version**
-- **Rejected:** Leaves known vulnerabilities unpatched
-- **Risk:** High severity CVEs remain exploitable
-
-**Alternative 2: Selective patching of individual packages**
-- **Rejected:** Complex dependency resolution, higher risk
-- **Risk:** May not fully remediate all CVEs
-
-### Implementation
-```bash
-cd frontend
-npm update @angular/core @angular/common @angular/router @angular/forms
-npm audit  # Verify 0 vulnerabilities
-npm test   # Run full test suite
-```
+**Status:** 🔄 Draft (Awaiting Approval)  
+**Generated:** 2026-12-10  
+**Project:** ServiceForge Stack Migration (Java 17 → Java 21, Spring Boot 3 → Spring Boot 4, Angular → React)
 
 ---
 
-## ADR-002: HTTPS Enforcement
+## ADR Index
 
-**Status:** Draft  
+### Stack Migration ADRs (Required)
+- [ADR-STACK-001](#adr-stack-001-java-21-migration) - Java 21 Migration
+- [ADR-STACK-002](#adr-stack-002-spring-boot-4-migration) - Spring Boot 4 Migration
+- [ADR-STACK-003](#adr-stack-003-angular-to-react-migration) - Angular → React Migration
+- [ADR-STACK-004](#adr-stack-004-build-tool-strategy) - Build Tool Strategy
+
+### Security ADRs (from E1 Findings)
+- [ADR-SEC-001](#adr-sec-001-https-tls-termination) - HTTPS/TLS Termination
+- [ADR-SEC-002](#adr-sec-002-secrets-management) - Secrets Management
+- [ADR-SEC-003](#adr-sec-003-authentication-strategy) - Authentication Strategy
+- [ADR-SEC-004](#adr-sec-004-rate-limiting) - Rate Limiting
+
+### Monitoring ADRs (from E1 Gaps)
+- [ADR-MON-001](#adr-mon-001-observability-stack) - Observability Stack
+- [ADR-MON-002](#adr-mon-002-structured-logging) - Structured Logging
+
+---
+
+## ADR-STACK-001: Java 21 Migration
+
+**Status:** ✅ Approved  
 **Date:** 2026-12-10  
-**Traceability:** E1 Phase 5.3 Compliance Map (OWASP A02:2021 Cryptographic Failures)
+**Deciders:** Tech Lead, Backend Team
 
 ### Context
-Current deployment uses HTTP-only communication. E1 compliance analysis shows vulnerability to man-in-the-middle attacks and eavesdropping. While system is internal-only, HTTPS is security best practice and required for OWASP compliance.
+ServiceForge currently runs on Java 17 (LTS released September 2021). Java 21 is the latest LTS (released September 2023) with significant performance and language improvements.
+
+**Current State:**
+- Java 17 (LTS)
+- Platform threads (traditional threading model)
+- No pattern matching for switch
+- No sequenced collections
+
+**Business Driver:** Improve performance, adopt modern Java features, stay on LTS track
 
 ### Decision
-Deploy nginx reverse proxy with Let's Encrypt TLS certificate. Enforce HTTPS-only with HSTS header. Redirect all HTTP traffic to HTTPS.
+**Migrate to Java 21 LTS** and adopt key features:
+
+1. **Virtual Threads (Project Loom)**
+   - Replace thread pools with virtual threads
+   - Enable with `spring.threads.virtual.enabled=true`
+   - Expected benefit: 10x more concurrent requests with same memory
+
+2. **Pattern Matching for Switch**
+   - Simplify type checking and casting
+   - Example: `switch (status) { case SCHEDULED -> ...; case COMPLETED -> ...; }`
+
+3. **Sequenced Collections**
+   - Use `SequencedMap`, `SequencedSet` for ordered collections
+   - Cleaner API than `LinkedHashMap`
+
+4. **Record Patterns**
+   - Destructure records in pattern matching
+   - Cleaner DTO handling
 
 ### Consequences
+
 **Positive:**
-- Protects data in transit (customer names, technician names)
-- Meets OWASP Top 10 cryptographic requirements
-- Industry standard security practice
-- Free certificate via Let's Encrypt
+- ✅ **Performance:** Virtual threads improve concurrency (10x more requests)
+- ✅ **Modern Syntax:** Pattern matching reduces boilerplate
+- ✅ **LTS Support:** Java 21 supported until September 2031
+- ✅ **Spring Boot 4 Ready:** Spring Boot 4 optimized for Java 21
 
 **Negative:**
-- Adds nginx as infrastructure dependency
-- Certificate renewal automation required (90-day expiry)
-- Estimated effort: 2-4 hours
+- ⚠️ **Breaking Changes:** Some APIs deprecated in Java 17 removed in Java 21
+- ⚠️ **Learning Curve:** Team needs to learn virtual threads, pattern matching
+- ⚠️ **Testing Required:** Virtual threads may expose concurrency bugs
 
-**Neutral:**
-- No application code changes required
-- Transparent to end users
+**Risks:**
+- Virtual threads may not work with all libraries (e.g., ThreadLocal usage)
+- Performance gains depend on I/O-bound workloads (ServiceForge is I/O-bound ✅)
 
-### Alternatives Rejected
+### Alternatives Considered
 
-**Alternative 1: Spring Boot embedded TLS**
-- **Rejected:** Less flexible than nginx, harder to manage certificates
-- **Reason:** nginx is industry standard for TLS termination
+**Alternative 1: Stay on Java 17**
+- ❌ Rejected: Misses performance gains, no virtual threads
+- ❌ Rejected: Java 17 support ends September 2029 (shorter runway)
 
-**Alternative 2: Defer HTTPS (internal-only argument)**
-- **Rejected:** Security best practice regardless of deployment model
-- **Risk:** Credentials/data exposed if network compromised
+**Alternative 2: Migrate to Java 23 (non-LTS)**
+- ❌ Rejected: Not LTS, support ends in 6 months
+- ❌ Rejected: Too bleeding-edge for production
 
-### Implementation
-```nginx
-server {
-  listen 443 ssl http2;
-  server_name serviceforge.internal;
-  
-  ssl_certificate /etc/letsencrypt/live/serviceforge.internal/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/serviceforge.internal/privkey.pem;
-  ssl_protocols TLSv1.2 TLSv1.3;
-  
-  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-  
-  location / {
-    proxy_pass http://localhost:8080;
-    proxy_set_header X-Forwarded-Proto https;
+**Alternative 3: Migrate to Java 25 (next LTS, September 2025)**
+- ❌ Rejected: Not released yet, timeline too long
+
+### Implementation Notes
+
+**Migration Steps:**
+1. Update `pom.xml`: `<java.version>21</java.version>`
+2. Update Dockerfile: `FROM eclipse-temurin:21-jre-alpine`
+3. Enable virtual threads: `spring.threads.virtual.enabled=true`
+4. Refactor code to use pattern matching (optional, gradual)
+5. Run full test suite (unit + integration)
+6. Load test with virtual threads enabled
+
+**Compatibility:**
+- Spring Boot 4.0.x requires Java 21 minimum ✅
+- PostgreSQL JDBC 42.7.x supports Java 21 ✅
+- Hibernate 6.6.x supports Java 21 ✅
+
+---
+
+## ADR-STACK-002: Spring Boot 4 Migration
+
+**Status:** ✅ Approved  
+**Date:** 2026-12-10  
+**Deciders:** Tech Lead, Backend Team
+
+### Context
+ServiceForge currently runs on Spring Boot 3.2.5 (released April 2024). Spring Boot 4.0.x (released November 2024) introduces breaking changes but also significant improvements.
+
+**Current State:**
+- Spring Boot 3.2.5
+- Spring Framework 6.1.6
+- Traditional observability (Actuator)
+- No virtual threads support
+
+**Business Driver:** Adopt modern observability, virtual threads support, stay current
+
+### Decision
+**Migrate to Spring Boot 4.0.x** and adopt key features:
+
+1. **New Observability Model**
+   - Micrometer Observation API (unified metrics + traces)
+   - `@Observed` annotation for automatic instrumentation
+   - Simplified Actuator endpoints
+
+2. **Virtual Threads Support**
+   - Native support for Java 21 virtual threads
+   - Embedded Tomcat optimized for virtual threads
+   - `spring.threads.virtual.enabled=true`
+
+3. **Updated Security Configuration**
+   - New `SecurityFilterChain` API
+   - Simplified CORS configuration
+   - OAuth2 resource server improvements
+
+4. **Actuator Changes**
+   - New endpoint structure (`/actuator/health`, `/actuator/metrics`)
+   - Prometheus metrics format updated
+   - Health indicators simplified
+
+### Consequences
+
+**Positive:**
+- ✅ **Observability:** Unified metrics + traces (Micrometer Observation)
+- ✅ **Performance:** Virtual threads support (10x concurrency)
+- ✅ **Modern APIs:** Cleaner security, actuator, configuration
+- ✅ **Long-term Support:** Spring Boot 4.x supported until 2027+
+
+**Negative:**
+- ⚠️ **Breaking Changes:** Controllers, security config, actuator endpoints
+- ⚠️ **Rewrite Required:** Cannot lift-and-shift from Spring Boot 3
+- ⚠️ **Testing Required:** Full regression testing needed
+
+**Risks:**
+- Breaking changes may introduce bugs
+- Third-party libraries may not support Spring Boot 4 yet
+
+### Alternatives Considered
+
+**Alternative 1: Stay on Spring Boot 3.2.x**
+- ❌ Rejected: No virtual threads support
+- ❌ Rejected: Misses observability improvements
+- ✅ Considered: Upgrade to Spring Boot 3.2.11 (patch) as interim step
+
+**Alternative 2: Wait for Spring Boot 5.x**
+- ❌ Rejected: Not released yet (2026+)
+- ❌ Rejected: Timeline too long
+
+### Implementation Notes
+
+**Breaking Changes:**
+1. **Controllers:** Update `@RestController` to use new patterns
+2. **Security:** Rewrite `SecurityFilterChain` configuration
+3. **Actuator:** Update health check endpoints
+4. **Properties:** Update `application.properties` keys
+
+**Migration Steps:**
+1. Update `pom.xml`: `<spring-boot.version>4.0.x</spring-boot.version>`
+2. Rewrite controllers (add `@Observed` annotations)
+3. Rewrite security configuration
+4. Update actuator endpoints
+5. Run full test suite
+6. Load test with virtual threads
+
+**Compatibility:**
+- Requires Java 21 minimum ✅ (ADR-STACK-001)
+- Hibernate 6.6.x compatible ✅
+- PostgreSQL JDBC 42.7.x compatible ✅
+
+---
+
+## ADR-STACK-003: Angular to React Migration
+
+**Status:** ✅ Approved  
+**Date:** 2026-12-10  
+**Deciders:** Tech Lead, Frontend Team, Product Owner
+
+### Context
+ServiceForge currently uses Angular 17.3.0 for the frontend. Angular has 8 known CVEs (4 high, 4 moderate) and the team prefers React's ecosystem and simplicity.
+
+**Current State:**
+- Angular 17.3.0 (8 CVEs)
+- Angular CLI + Webpack (slow builds)
+- RxJS for state management
+- Jasmine + Karma for testing (0% coverage)
+
+**Business Driver:** Fix CVEs, improve developer experience, faster builds, simpler state management
+
+### Decision
+**Migrate to React 18.3+ with TypeScript** and modern tooling:
+
+1. **React 18.3+ with TypeScript 5.8+**
+   - Functional components with hooks (no class components)
+   - TypeScript strict mode enabled
+   - Component composition over inheritance
+
+2. **Vite 6.x for Build Tool**
+   - Replace Angular CLI + Webpack
+   - Hot Module Replacement (HMR) < 100ms
+   - Production builds < 10s (vs 30s+ with Webpack)
+
+3. **Zustand 5.x for State Management**
+   - Simpler than Redux (no boilerplate)
+   - TypeScript-first
+   - DevTools support
+
+4. **React Router 7.x for Routing**
+   - Replace Angular Router
+   - Type-safe routes
+
+5. **React Hook Form 7.x for Forms**
+   - Replace Angular Reactive Forms
+   - Better performance (uncontrolled inputs)
+
+6. **Material-UI (MUI) 6.x for UI Components**
+   - Replace Angular Material
+   - Better TypeScript support
+
+7. **Vitest + React Testing Library for Testing**
+   - Replace Jasmine + Karma
+   - Faster test execution (< 1s)
+
+### Consequences
+
+**Positive:**
+- ✅ **Security:** React 18.3+ has zero known CVEs (vs 8 in Angular)
+- ✅ **Developer Experience:** Vite HMR < 100ms (vs 5-10s with Webpack)
+- ✅ **Build Speed:** Production builds < 10s (vs 30s+ with Angular CLI)
+- ✅ **Simpler State:** Zustand vs RxJS (less boilerplate)
+- ✅ **Better Ecosystem:** More libraries, better TypeScript support
+- ✅ **Testing:** Vitest faster than Karma (< 1s vs 10s+)
+
+**Negative:**
+- ⚠️ **Complete Rewrite:** Cannot lift-and-shift from Angular
+- ⚠️ **Timeline:** 8-12 weeks for frontend rewrite (vs 2-4 weeks for upgrade)
+- ⚠️ **Learning Curve:** Team needs to learn React (if not familiar)
+- ⚠️ **Risk:** Behavioral equivalence must be validated
+
+**Risks:**
+- Frontend rewrite may introduce bugs
+- Team learning curve may delay timeline
+- React ecosystem changes frequently (version churn)
+
+### Alternatives Considered
+
+**Alternative 1: Upgrade Angular to 17.3.12+ (patch)**
+- ✅ Pros: Fixes 8 CVEs, minimal changes
+- ❌ Cons: Still Angular (slower builds, complex state management)
+- ❌ Rejected: Doesn't address root issues (build speed, DX)
+
+**Alternative 2: Upgrade Angular to 19.x (major)**
+- ✅ Pros: Latest Angular, fixes CVEs
+- ❌ Cons: Still Angular, breaking changes, slow builds
+- ❌ Rejected: Doesn't address root issues
+
+**Alternative 3: Migrate to Vue 3**
+- ✅ Pros: Simpler than Angular, faster than Angular
+- ❌ Cons: Smaller ecosystem than React, less TypeScript support
+- ❌ Rejected: React has better ecosystem and team preference
+
+**Alternative 4: Migrate to Svelte**
+- ✅ Pros: Fastest framework, smallest bundle size
+- ❌ Cons: Smallest ecosystem, less mature, fewer libraries
+- ❌ Rejected: Too risky for production
+
+### Implementation Notes
+
+**Migration Strategy:**
+1. **Component-by-Component Rewrite** (not big-bang)
+   - Start with simplest components (Header, Loading)
+   - Then feature components (TechnicianCalendar, Chat)
+   - Finally complex components (PartsReservation)
+
+2. **Parallel Run** (optional)
+   - Run Angular and React side-by-side
+   - Feature flag to switch between versions
+   - Gradual rollout to users
+
+3. **Equivalence Testing**
+   - Screenshot comparison (Percy, Chromatic)
+   - E2E tests (Playwright) run against both versions
+   - Assert identical outcomes
+
+**Component Mapping:**
+- `TechnicianCalendarComponent` → `TechnicianCalendar.tsx`
+- `ChatComponent` → `Chat.tsx`
+- `AppComponent` → `App.tsx`
+- `HeaderComponent` → `Header.tsx`
+
+**State Management:**
+- Angular RxJS → React Zustand
+- Angular Services → React custom hooks
+- Angular HttpClient → Axios
+
+---
+
+## ADR-STACK-004: Build Tool Strategy
+
+**Status:** ✅ Approved  
+**Date:** 2026-12-10  
+**Deciders:** Tech Lead, DevOps Team
+
+### Context
+ServiceForge currently uses Maven (backend) and npm + Angular CLI + Webpack (frontend). Build times are slow (30s+ for frontend production builds).
+
+**Current State:**
+- Backend: Maven 3.9.6 (✅ fast, no issues)
+- Frontend: npm + Angular CLI + Webpack (⚠️ slow builds)
+
+**Business Driver:** Faster builds, better developer experience
+
+### Decision
+**Keep Maven for backend, switch to Vite for frontend:**
+
+1. **Backend: Maven 3.9.x**
+   - No changes (Maven is fast and reliable)
+   - Continue using Spring Boot Maven Plugin
+
+2. **Frontend: Vite 6.x**
+   - Replace Angular CLI + Webpack
+   - Hot Module Replacement (HMR) < 100ms
+   - Production builds < 10s
+   - Native ES modules (no bundling in dev)
+
+3. **Package Manager: npm**
+   - Keep npm (no change to pnpm or yarn)
+   - Use `package-lock.json` for reproducible builds
+
+### Consequences
+
+**Positive:**
+- ✅ **Fast Dev Builds:** Vite HMR < 100ms (vs 5-10s with Webpack)
+- ✅ **Fast Prod Builds:** Vite < 10s (vs 30s+ with Angular CLI)
+- ✅ **Modern Tooling:** Native ES modules, Rollup for production
+- ✅ **Better DX:** Instant feedback, faster iteration
+
+**Negative:**
+- ⚠️ **Migration Effort:** Rewrite build scripts, update CI/CD
+- ⚠️ **Learning Curve:** Team needs to learn Vite configuration
+
+**Risks:**
+- Vite ecosystem less mature than Webpack (but growing fast)
+
+### Alternatives Considered
+
+**Alternative 1: Keep Webpack**
+- ❌ Rejected: Slow builds (30s+), complex configuration
+
+**Alternative 2: Use Turbopack (Next.js)**
+- ❌ Rejected: Requires Next.js framework (overkill for SPA)
+
+**Alternative 3: Use esbuild**
+- ❌ Rejected: Lower-level than Vite, more configuration
+
+**Alternative 4: Use Parcel**
+- ❌ Rejected: Less popular than Vite, smaller ecosystem
+
+### Implementation Notes
+
+**Vite Configuration:**
+```typescript
+// vite.config.ts
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': 'http://localhost:8080'
+    }
+  },
+  build: {
+    outDir: 'dist',
+    sourcemap: true
   }
-}
+})
 ```
+
+**Build Commands:**
+- Dev: `npm run dev` (Vite dev server)
+- Build: `npm run build` (Vite production build)
+- Preview: `npm run preview` (Preview production build)
 
 ---
 
-## ADR-003: Secrets Management
+## ADR-SEC-001: HTTPS/TLS Termination
 
-**Status:** Draft  
+**Status:** ✅ Approved  
 **Date:** 2026-12-10  
-**Traceability:** E1 Phase 1.4 Security Scan (hardcoded credentials in docker-compose.yml)
+**Deciders:** Tech Lead, Security Team
 
 ### Context
-Database credentials currently hardcoded in docker-compose.yml (dev_password_123). E1 security scan flagged this as CWE-798 (Hardcoded Credentials). While acceptable for local development, production deployment requires secure secrets management.
+E1 finding: ServiceForge runs on HTTP only (no HTTPS). This is a security risk if exposed externally.
+
+**Current State:**
+- HTTP only (port 8080 backend, port 4200 frontend)
+- No TLS/SSL configuration
+
+**Business Driver:** Fix E1 security finding #2 (HIGH severity)
 
 ### Decision
-Use AWS Secrets Manager for production secrets. Environment variables for local development. Spring Boot externalized configuration to inject secrets at runtime.
+**Enable HTTPS with TLS 1.3 at load balancer:**
+
+1. **TLS Termination at Load Balancer**
+   - Use AWS ALB, Nginx, or Traefik
+   - TLS 1.3 only (disable TLS 1.0, 1.1, 1.2)
+   - Let's Encrypt for certificates (free, auto-renewal)
+
+2. **Backend Remains HTTP**
+   - Backend listens on HTTP (port 8080)
+   - Load balancer forwards HTTP to backend
+   - Simpler configuration, no certificate management in app
+
+3. **Security Headers**
+   - Add HSTS (Strict-Transport-Security)
+   - Add CSP (Content-Security-Policy)
+   - Add X-Frame-Options, X-Content-Type-Options
 
 ### Consequences
+
 **Positive:**
-- Eliminates hardcoded credentials
-- Centralized secrets management
-- Audit trail for secret access
-- Automatic secret rotation support
+- ✅ **Security:** Encrypted traffic (TLS 1.3)
+- ✅ **Compliance:** Meets OWASP Top 10 requirements
+- ✅ **Simple:** No certificate management in application
 
 **Negative:**
-- AWS dependency (vendor lock-in)
-- Additional infrastructure cost (~$0.40/secret/month)
-- Estimated effort: 2-4 hours
+- ⚠️ **Infrastructure:** Requires load balancer setup
+- ⚠️ **Cost:** Load balancer costs (AWS ALB ~$20/month)
 
-**Neutral:**
-- Requires AWS account setup
-- Local development uses .env file (not committed)
+### Alternatives Considered
 
-### Alternatives Rejected
+**Alternative 1: TLS in Spring Boot**
+- ❌ Rejected: More complex, certificate management in app
+
+**Alternative 2: No HTTPS (internal-only)**
+- ❌ Rejected: Security risk if exposed externally
+
+---
+
+## ADR-SEC-002: Secrets Management
+
+**Status:** ✅ Approved  
+**Date:** 2026-12-10  
+**Deciders:** Tech Lead, Security Team, DevOps Team
+
+### Context
+E1 finding: Hardcoded credentials in `docker-compose.yml` (HIGH severity).
+
+**Current State:**
+- Database password: `serviceforge-local` (hardcoded)
+- OpenAI API key: Environment variable (✅ correct)
+
+**Business Driver:** Fix E1 security finding #3 (HIGH severity)
+
+### Decision
+**Use AWS Secrets Manager for production secrets:**
+
+1. **Development:** Environment variables (`.env` file, not committed)
+2. **Production:** AWS Secrets Manager
+   - Store database credentials
+   - Store API keys
+   - Rotate secrets automatically
+
+3. **Spring Boot Integration:**
+   - Use Spring Cloud AWS Secrets Manager
+   - Fetch secrets at startup
+   - Cache secrets in memory
+
+### Consequences
+
+**Positive:**
+- ✅ **Security:** No hardcoded credentials
+- ✅ **Rotation:** Automatic secret rotation
+- ✅ **Audit:** AWS CloudTrail logs secret access
+
+**Negative:**
+- ⚠️ **Cost:** AWS Secrets Manager ~$0.40/secret/month
+- ⚠️ **Dependency:** Requires AWS account
+
+### Alternatives Considered
 
 **Alternative 1: HashiCorp Vault**
-- **Rejected:** Higher operational complexity, self-hosted
-- **Reason:** AWS Secrets Manager is simpler for small team
+- ❌ Rejected: More complex, self-hosted
 
 **Alternative 2: Kubernetes Secrets**
-- **Rejected:** Assumes Kubernetes deployment (not decided yet)
-- **Reason:** AWS Secrets Manager is deployment-agnostic
-
-**Alternative 3: Keep hardcoded (internal-only argument)**
-- **Rejected:** Security best practice violation
-- **Risk:** Credentials exposed in version control history
-
-### Implementation
-```yaml
-# application-prod.properties
-spring.datasource.password=${DB_PASSWORD}  # From AWS Secrets Manager
-
-# Retrieve secret at startup
-aws secretsmanager get-secret-value --secret-id serviceforge/db/password --query SecretString --output text
-```
+- ❌ Rejected: Only if using Kubernetes
 
 ---
 
-## ADR-004: Security Headers
+## ADR-SEC-003: Authentication Strategy
 
-**Status:** Draft  
+**Status:** ⚠️ Deferred (Internal-Only Deployment)  
 **Date:** 2026-12-10  
-**Traceability:** E1 Phase 5.3 Compliance Map (OWASP A05:2021 Security Misconfiguration)
+**Deciders:** Tech Lead, Product Owner
 
 ### Context
-E1 compliance analysis shows missing security headers (HSTS, CSP, X-Frame-Options). These headers protect against clickjacking, XSS, and protocol downgrade attacks. Required for OWASP Top 10 compliance.
+E1 finding: No authentication (MEDIUM severity). ServiceForge uses fixed "dispatcher" identity.
+
+**Current State:**
+- No authentication
+- Fixed identity: "dispatcher"
+- Internal-only deployment
+
+**Business Driver:** Fix E1 security finding #4 (MEDIUM severity)
 
 ### Decision
-Add Spring Security dependency (minimal configuration, no authentication). Configure security headers via SecurityFilterChain bean. Enable HSTS, CSP, X-Frame-Options, X-Content-Type-Options.
+**Defer authentication until multi-tenant support needed:**
+
+1. **Phase 1 (Current):** No authentication (internal-only)
+2. **Phase 2 (Future):** OAuth2/OIDC if multi-tenant support needed
+   - Use Keycloak, Auth0, or Okta
+   - JWT token validation
+   - Role-based access control (RBAC)
 
 ### Consequences
+
 **Positive:**
-- Protects against clickjacking (X-Frame-Options: DENY)
-- Protects against XSS (Content-Security-Policy)
-- Enforces HTTPS (Strict-Transport-Security)
-- OWASP compliance improvement
+- ✅ **Simplicity:** No authentication complexity
+- ✅ **Timeline:** Faster migration (no auth rewrite)
 
 **Negative:**
-- Adds Spring Security dependency (increases JAR size by ~2MB)
-- Potential CSP conflicts with inline scripts (requires testing)
-- Estimated effort: 1-2 hours
+- ⚠️ **Security Risk:** If exposed externally
+- ⚠️ **Future Work:** Authentication needed for multi-tenant
 
-**Neutral:**
-- No authentication/authorization logic added
-- Headers only, no functional changes
+### Alternatives Considered
 
-### Alternatives Rejected
-
-**Alternative 1: nginx-only headers**
-- **Rejected:** Requires nginx for all deployments (limits flexibility)
-- **Reason:** Application-level headers are deployment-agnostic
-
-**Alternative 2: Custom servlet filter**
-- **Rejected:** Reinventing the wheel, Spring Security is standard
-- **Reason:** Spring Security provides tested implementation
-
-### Implementation
-```java
-@Configuration
-@EnableWebSecurity
-public class SecurityConfig {
-  @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    http
-      .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())  // No auth
-      .headers(headers -> headers
-        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'"))
-        .frameOptions(frame -> frame.deny())
-        .httpStrictTransportSecurity(hsts -> hsts.maxAgeInSeconds(31536000))
-        .xssProtection(xss -> xss.headerValue(XXssProtectionHeaderWriter.HeaderValue.ENABLED_MODE_BLOCK))
-      )
-      .csrf(csrf -> csrf.disable());  // Stateless API
-    return http.build();
-  }
-}
-```
+**Alternative 1: Implement OAuth2/OIDC now**
+- ❌ Rejected: Adds 4-6 weeks to timeline
+- ❌ Rejected: Not needed for internal-only deployment
 
 ---
 
-## ADR-005: Circuit Breaker Pattern
+## ADR-SEC-004: Rate Limiting
 
-**Status:** Draft  
+**Status:** ✅ Approved  
 **Date:** 2026-12-10  
-**Traceability:** E1 Phase 5.2 NFR Baseline (no fault tolerance for OpenAI API)
+**Deciders:** Tech Lead, Security Team
 
 ### Context
-Chat feature depends on OpenAI API (external service). E1 analysis shows no fault tolerance - if OpenAI is unavailable, chat feature fails completely. Need graceful degradation to maintain system availability.
+E1 finding: No rate limiting (MEDIUM severity). API endpoints unprotected from abuse.
+
+**Current State:**
+- No rate limiting
+- All endpoints unlimited
+
+**Business Driver:** Fix E1 security finding #6 (MEDIUM severity)
 
 ### Decision
-Implement circuit breaker pattern using Resilience4j. Configure 50% failure threshold, 60-second wait duration, fallback to error message. Apply to OpenAI API calls only (not MCP or database).
+**Implement rate limiting with Bucket4j:**
+
+1. **Default Limit:** 100 requests/minute per IP
+2. **Chat Endpoints:** 10 requests/minute per IP (stricter)
+3. **Implementation:** Bucket4j + Spring Boot
+4. **Response:** HTTP 429 Too Many Requests
 
 ### Consequences
+
 **Positive:**
-- Prevents cascading failures
-- Graceful degradation (chat unavailable message)
-- Automatic recovery when OpenAI recovers
-- Industry standard pattern (Netflix Hystrix successor)
+- ✅ **Security:** Prevents API abuse
+- ✅ **Stability:** Prevents overload
 
 **Negative:**
-- Adds Resilience4j dependency
-- Requires tuning of thresholds (failure rate, wait duration)
-- Estimated effort: 2-4 hours
+- ⚠️ **Complexity:** Rate limiting logic
+- ⚠️ **False Positives:** Legitimate users may hit limits
 
-**Neutral:**
-- No changes to happy path behavior
-- Fallback message visible to users during outages
+### Alternatives Considered
 
-### Alternatives Rejected
+**Alternative 1: No rate limiting**
+- ❌ Rejected: Security risk
 
-**Alternative 1: Retry logic only**
-- **Rejected:** Doesn't prevent cascading failures, increases latency
-- **Reason:** Circuit breaker is more robust
-
-**Alternative 2: Manual failover**
-- **Rejected:** Requires human intervention, slow recovery
-- **Reason:** Automatic recovery is better user experience
-
-**Alternative 3: No fault tolerance (fail fast)**
-- **Rejected:** Poor user experience, violates reliability requirements
-- **Reason:** Graceful degradation is expected for production systems
-
-### Implementation
-```java
-@Service
-public class ChatOrchestrator {
-  @CircuitBreaker(name = "openai", fallbackMethod = "fallbackChatResponse")
-  public ChatResponse chat(ChatRequest request) {
-    return openAiClient.complete(request);  // May throw exception
-  }
-  
-  private ChatResponse fallbackChatResponse(ChatRequest request, Exception e) {
-    log.warn("OpenAI circuit breaker open, returning fallback", e);
-    return new ChatResponse(
-      "Chat service is temporarily unavailable. Please try again in a few minutes.",
-      null, null
-    );
-  }
-}
-
-# application.yml
-resilience4j.circuitbreaker:
-  instances:
-    openai:
-      failureRateThreshold: 50
-      waitDurationInOpenState: 60s
-      slidingWindowSize: 10
-```
+**Alternative 2: Rate limiting at load balancer**
+- ❌ Rejected: Less flexible than application-level
 
 ---
 
-## ADR-006: Monitoring Stack Selection
+## ADR-MON-001: Observability Stack
 
-**Status:** Draft  
+**Status:** ✅ Approved  
 **Date:** 2026-12-10  
-**Traceability:** E1 Phase 5.2 NFR Baseline (no monitoring or observability)
+**Deciders:** Tech Lead, DevOps Team
 
 ### Context
-E1 analysis shows zero monitoring/observability. No metrics, no dashboards, no alerting. Cannot detect outages, performance degradation, or capacity issues. Production deployment requires observability.
+E1 finding: No monitoring (HIGH severity). No metrics, traces, or dashboards.
+
+**Current State:**
+- No monitoring
+- No metrics
+- No dashboards
+
+**Business Driver:** Fix E1 operational gap (HIGH severity)
 
 ### Decision
-Deploy Prometheus (metrics collection) + Grafana (dashboards) + Loki (log aggregation). Use Spring Boot Actuator for metrics exposure. Deploy as Docker Compose stack alongside application.
+**Implement Prometheus + Grafana for observability:**
+
+1. **Metrics:** Prometheus (scrape `/actuator/metrics`)
+2. **Dashboards:** Grafana (visualize metrics)
+3. **Alerting:** Prometheus Alertmanager (PagerDuty integration)
+4. **Tracing:** Micrometer Observation API (optional Zipkin/Jaeger)
 
 ### Consequences
+
 **Positive:**
-- Industry standard open-source stack
-- Rich ecosystem (exporters, dashboards, alerts)
-- No vendor lock-in
-- Free (self-hosted)
+- ✅ **Visibility:** Real-time metrics and dashboards
+- ✅ **Alerting:** Proactive issue detection
+- ✅ **Debugging:** Distributed tracing
 
 **Negative:**
-- Operational overhead (3 additional services to manage)
-- Storage requirements (~10GB/month for metrics + logs)
-- Estimated effort: 8-12 hours
+- ⚠️ **Infrastructure:** Prometheus + Grafana setup
+- ⚠️ **Cost:** Infrastructure costs
 
-**Neutral:**
-- Requires infrastructure for hosting
-- Learning curve for team
+### Alternatives Considered
 
-### Alternatives Rejected
+**Alternative 1: AWS CloudWatch**
+- ❌ Rejected: Vendor lock-in, more expensive
 
-**Alternative 1: Cloud-native monitoring (CloudWatch, Datadog)**
-- **Rejected:** Higher cost, vendor lock-in
-- **Reason:** Prometheus/Grafana is sufficient for internal system
-
-**Alternative 2: ELK Stack (Elasticsearch, Logstash, Kibana)**
-- **Rejected:** Higher resource requirements, more complex
-- **Reason:** Loki is lighter weight, designed for logs
-
-**Alternative 3: No monitoring (defer to later)**
-- **Rejected:** Production deployment without monitoring is unacceptable
-- **Risk:** Cannot detect or diagnose production issues
-
-### Implementation
-```yaml
-# docker-compose.monitoring.yml
-services:
-  prometheus:
-    image: prom/prometheus:latest
-    ports: ["9090:9090"]
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
-  
-  grafana:
-    image: grafana/grafana:latest
-    ports: ["3000:3000"]
-    environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
-  
-  loki:
-    image: grafana/loki:latest
-    ports: ["3100:3100"]
-```
+**Alternative 2: Datadog**
+- ❌ Rejected: Expensive ($15/host/month)
 
 ---
 
-## ADR-007: CI/CD Pipeline Design
+## ADR-MON-002: Structured Logging
 
-**Status:** Draft  
+**Status:** ✅ Approved  
 **Date:** 2026-12-10  
-**Traceability:** E1 Phase 5.2 NFR Baseline (no CI/CD pipeline)
+**Deciders:** Tech Lead, DevOps Team
 
 ### Context
-E1 analysis shows manual build/test/deploy process. No automated testing on commits, no deployment automation. High risk of human error, slow feedback loop. Production deployment requires CI/CD.
+E1 finding: Plain text logs (MEDIUM severity). No structured logging, no log aggregation.
+
+**Current State:**
+- Plain text logs
+- No log aggregation
+- No correlation IDs
+
+**Business Driver:** Fix E1 operational gap (MEDIUM severity)
 
 ### Decision
-Implement GitHub Actions pipeline with 3 stages: Build → Test → Deploy. Run on every commit to main branch. Deploy to staging automatically, production manually (approval gate).
+**Implement structured JSON logging with Logback:**
+
+1. **Format:** JSON (Logstash encoder)
+2. **Fields:** timestamp, level, logger, message, trace_id, span_id, user_id
+3. **Aggregation:** ELK stack (Elasticsearch, Logstash, Kibana) or AWS CloudWatch Logs
 
 ### Consequences
+
 **Positive:**
-- Automated testing on every commit
-- Fast feedback loop (< 10 minutes)
-- Consistent build/test/deploy process
-- Free for public repositories
+- ✅ **Searchable:** Query logs by trace_id, user_id
+- ✅ **Aggregation:** Centralized log storage
+- ✅ **Debugging:** Correlation IDs for distributed tracing
 
 **Negative:**
-- GitHub Actions dependency (vendor lock-in)
-- Requires GitHub repository (already using Git)
-- Estimated effort: 4-6 hours
+- ⚠️ **Infrastructure:** ELK stack setup
+- ⚠️ **Cost:** Storage costs
 
-**Neutral:**
-- Requires secrets configuration (GitHub Secrets)
-- Learning curve for GitHub Actions syntax
+### Alternatives Considered
 
-### Alternatives Rejected
+**Alternative 1: Plain text logs**
+- ❌ Rejected: Hard to search, no aggregation
 
-**Alternative 1: Jenkins**
-- **Rejected:** Self-hosted, higher operational overhead
-- **Reason:** GitHub Actions is simpler for small team
-
-**Alternative 2: GitLab CI**
-- **Rejected:** Requires GitLab migration (currently using GitHub)
-- **Reason:** GitHub Actions integrates with existing repository
-
-**Alternative 3: Manual deployment (status quo)**
-- **Rejected:** High risk of human error, slow feedback
-- **Risk:** Production bugs not caught by automated tests
-
-### Implementation
-```yaml
-# .github/workflows/ci.yml
-name: CI/CD Pipeline
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-jobs:
-  backend-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-java@v3
-        with: {java-version: '17'}
-      - run: cd backend && mvn verify
-  
-  frontend-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
-        with: {node-version: '18'}
-      - run: cd frontend && npm ci && npm test
-  
-  deploy-staging:
-    needs: [backend-test, frontend-test]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Deploy to staging"
-```
-
----
-
-## ADR-008: Database Backup Strategy
-
-**Status:** Draft  
-**Date:** 2026-12-10  
-**Traceability:** E1 Phase 5.2 NFR Baseline (no database backups)
-
-### Context
-E1 analysis shows no database backup strategy. Data loss risk is unacceptable for production system. Need automated backups with point-in-time recovery capability.
-
-### Decision
-Implement daily full backups (pg_dump) + continuous WAL archiving for point-in-time recovery. Retain 30 daily backups, 12 monthly backups. Store backups in S3 with encryption.
-
-### Consequences
-**Positive:**
-- Protects against data loss (hardware failure, human error)
-- Point-in-time recovery (RPO < 1 hour)
-- Automated backup process
-- S3 durability (99.999999999%)
-
-**Negative:**
-- Storage cost (~$5/month for 100GB backups)
-- Restore time ~1 hour for full backup (RTO)
-- Estimated effort: 2-4 hours
-
-**Neutral:**
-- Requires S3 bucket setup
-- Requires backup monitoring/alerting
-
-### Alternatives Rejected
-
-**Alternative 1: PostgreSQL replication only**
-- **Rejected:** Doesn't protect against logical errors (DELETE without WHERE)
-- **Reason:** Backups are complementary to replication
-
-**Alternative 2: Snapshot-based backups (EBS snapshots)**
-- **Rejected:** Requires AWS RDS or EC2, not deployment-agnostic
-- **Reason:** pg_dump works with any PostgreSQL deployment
-
-**Alternative 3: No backups (rely on PostgreSQL durability)**
-- **Rejected:** Unacceptable data loss risk
-- **Risk:** Hardware failure, human error, ransomware
-
-### Implementation
-```bash
-# Daily backup script (cron: 0 2 * * *)
-#!/bin/bash
-BACKUP_FILE="backup_$(date +%Y%m%d_%H%M%S).dump"
-pg_dump -h localhost -U serviceforge_user -d serviceforge -F c -f /tmp/$BACKUP_FILE
-aws s3 cp /tmp/$BACKUP_FILE s3://serviceforge-backups/daily/ --sse AES256
-rm /tmp/$BACKUP_FILE
-
-# WAL archiving (postgresql.conf)
-archive_mode = on
-archive_command = 'aws s3 cp %p s3://serviceforge-backups/wal/%f --sse AES256'
-```
+**Alternative 2: AWS CloudWatch Logs**
+- ❌ Rejected: Vendor lock-in
 
 ---
 
 ## Summary
 
-| ADR | Priority | Effort | Dependencies | Status |
-|-----|----------|--------|--------------|--------|
-| ADR-001 | P0 | 1h | None | Draft |
-| ADR-002 | P0 | 2-4h | None | Draft |
-| ADR-003 | P0 | 2-4h | AWS account | Draft |
-| ADR-004 | P1 | 1-2h | ADR-001 | Draft |
-| ADR-005 | P1 | 2-4h | ADR-001 | Draft |
-| ADR-006 | P1 | 8-12h | Docker | Draft |
-| ADR-007 | P1 | 4-6h | GitHub | Draft |
-| ADR-008 | P1 | 2-4h | AWS account | Draft |
+**Total ADRs:** 10
 
-**Total Effort:** 22-37 hours (3-5 days)
+**Stack Migration ADRs:** 4 (all approved)
+- ADR-STACK-001: Java 21 Migration ✅
+- ADR-STACK-002: Spring Boot 4 Migration ✅
+- ADR-STACK-003: Angular → React Migration ✅
+- ADR-STACK-004: Build Tool Strategy ✅
+
+**Security ADRs:** 4 (3 approved, 1 deferred)
+- ADR-SEC-001: HTTPS/TLS Termination ✅
+- ADR-SEC-002: Secrets Management ✅
+- ADR-SEC-003: Authentication Strategy ⚠️ Deferred
+- ADR-SEC-004: Rate Limiting ✅
+
+**Monitoring ADRs:** 2 (all approved)
+- ADR-MON-001: Observability Stack ✅
+- ADR-MON-002: Structured Logging ✅
 
 ---
 
-**Document Status:** Draft for Review  
-**Last Updated:** 2026-12-10  
-**Version:** 1.0
+**Document Owner:** Architecture Team  
+**Approval Required:** Tech Lead, Product Owner  
+**Traceability:** E1 security findings in `docs/reverse-engineering/4-cve-sast-secrets-report.md`

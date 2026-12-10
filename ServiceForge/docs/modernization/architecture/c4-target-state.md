@@ -1,564 +1,448 @@
-# ServiceForge C4 Target State Architecture
+# C4 Model - Target State Architecture
 
-**Version:** 1.0  
-**Date:** 2026-12-10  
-**Status:** Draft for Review  
-**Traceability:** Based on E1 Phase 5.1 Architecture C4 Model
+**Status:** 🔄 Draft (Awaiting Approval)  
+**Generated:** 2026-12-10  
+**Migration:** Java 17 → Java 21, Spring Boot 3 → Spring Boot 4, Angular → React
 
 ---
 
 ## Overview
 
-This document provides C4 model diagrams for the **target state** of ServiceForge after modernization. Diagrams show the system at three levels of abstraction with traceability to E1 baseline.
+This document describes the **target state architecture** for ServiceForge after stack migration using the C4 model (Context, Containers, Components). Each diagram includes traceability to legacy components from E1 baseline.
 
 ---
 
 ## Level 1: System Context Diagram
 
-### Target State Context
+### Diagram
 
 ```mermaid
-graph TB
-    subgraph "External Actors"
-        Dispatcher[Dispatcher<br/>Internal User<br/>Web Browser]
-        AI[AI Agent<br/>Claude/GPT<br/>MCP Client]
-    end
+C4Context
+    title System Context - ServiceForge (Target State)
+
+    Person(dispatcher, "Dispatcher", "Schedules technicians and reserves parts")
+    Person(ai_agent, "AI Agent", "Automates scheduling via MCP")
     
-    subgraph "ServiceForge System"
-        SF[ServiceForge<br/>Field Service Management<br/>HTTPS + Monitoring]
-    end
+    System(serviceforge, "ServiceForge", "Field Service Management Platform<br/>(Java 21 + Spring Boot 4 + React)")
     
-    subgraph "External Systems"
-        OpenAI[OpenAI API<br/>Chat Completions<br/>gpt-4o]
-        Secrets[AWS Secrets Manager<br/>Database Credentials]
-        Monitoring[Prometheus/Grafana<br/>Metrics & Dashboards]
-    end
+    System_Ext(openai, "OpenAI API", "GPT-4 for chat interface")
+    SystemDb(postgres, "PostgreSQL 16", "Relational database")
     
-    Dispatcher -->|"HTTPS<br/>Views calendar,<br/>books jobs,<br/>reserves parts"| SF
-    AI -->|"MCP Protocol<br/>Queries availability,<br/>reserves parts"| SF
-    SF -->|"HTTPS<br/>Chat completions<br/>Circuit breaker"| OpenAI
-    SF -->|"HTTPS<br/>Retrieve secrets<br/>at startup"| Secrets
-    SF -->|"HTTP<br/>Expose metrics<br/>/actuator/prometheus"| Monitoring
-    
-    style SF fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style Dispatcher fill:#08427b,stroke:#052e56,color:#ffffff
-    style AI fill:#08427b,stroke:#052e56,color:#ffffff
-    style OpenAI fill:#999999,stroke:#6b6b6b,color:#ffffff
-    style Secrets fill:#999999,stroke:#6b6b6b,color:#ffffff
-    style Monitoring fill:#999999,stroke:#6b6b6b,color:#ffffff
+    Rel(dispatcher, serviceforge, "Uses", "HTTPS")
+    Rel(ai_agent, serviceforge, "Automates", "MCP stdio")
+    Rel(serviceforge, openai, "Calls", "HTTPS/REST")
+    Rel(serviceforge, postgres, "Reads/Writes", "JDBC")
 ```
 
-### Changes from E1 Baseline
+### Actors
 
-| Element | E1 Baseline | Target State | Rationale |
-|---------|-------------|--------------|-----------|
-| **Protocol** | HTTP | HTTPS | ADR-002 (security) |
-| **Secrets** | Hardcoded | AWS Secrets Manager | ADR-003 (security) |
-| **Monitoring** | None | Prometheus/Grafana | ADR-006 (observability) |
-| **OpenAI** | Direct call | Circuit breaker | ADR-005 (resilience) |
+| Actor | Description | Changes from E1 |
+|-------|-------------|-----------------|
+| **Dispatcher** | Human user who schedules technicians and reserves parts | No change |
+| **AI Agent** | Automated agent using MCP tools | No change |
+
+### External Systems
+
+| System | Description | Changes from E1 |
+|--------|-------------|-----------------|
+| **OpenAI API** | GPT-4 for chat interface | No change |
+| **PostgreSQL 16** | Relational database | Upgraded from PostgreSQL 15 |
+
+### Interactions
+
+| From | To | Protocol | Changes from E1 |
+|------|----|---------|-----------------| 
+| Dispatcher | ServiceForge | HTTPS | Added HTTPS (was HTTP) |
+| AI Agent | ServiceForge | MCP stdio | No change |
+| ServiceForge | OpenAI API | HTTPS/REST | No change |
+| ServiceForge | PostgreSQL 16 | JDBC | Driver updated (42.7.x) |
 
 ---
 
 ## Level 2: Container Diagram
 
-### Target State Containers
+### Diagram
 
 ```mermaid
-graph TB
-    subgraph "User Devices"
-        Browser[Web Browser<br/>Chrome/Firefox/Edge]
-        MCPClient[MCP Client<br/>Claude Desktop/CLI]
-    end
+C4Container
+    title Container Diagram - ServiceForge (Target State)
+
+    Person(dispatcher, "Dispatcher")
+    Person(ai_agent, "AI Agent")
     
-    subgraph "ServiceForge System"
-        subgraph "Frontend Container"
-            Angular[Angular SPA<br/>TypeScript<br/>v17.3.12+<br/>Port 4200]
-        end
-        
-        subgraph "Backend Container"
-            SpringBoot[Spring Boot API<br/>Java 17<br/>v3.2.5+<br/>Port 8080<br/>+ Actuator<br/>+ Resilience4j]
-        end
-        
-        subgraph "MCP Container"
-            MCPServer[MCP Server<br/>Node.js/TypeScript<br/>stdio]
-        end
-        
-        subgraph "Data Container"
-            PostgreSQL[(PostgreSQL 15+<br/>Database<br/>Port 5432<br/>+ WAL Archiving)]
-        end
-        
-        subgraph "Reverse Proxy"
-            Nginx[nginx<br/>TLS Termination<br/>Let's Encrypt<br/>Port 443]
-        end
-        
-        subgraph "Monitoring Stack"
-            Prometheus[Prometheus<br/>Metrics<br/>Port 9090]
-            Grafana[Grafana<br/>Dashboards<br/>Port 3000]
-            Loki[Loki<br/>Logs<br/>Port 3100]
-        end
-    end
+    Container_Boundary(serviceforge, "ServiceForge") {
+        Container(spa, "React SPA", "React 18.3+, TypeScript 5.8+, Vite 6.x", "Single-page application")
+        Container(api, "Spring Boot API", "Java 21, Spring Boot 4.0.x", "REST API with virtual threads")
+        Container(mcp, "MCP Server", "Node.js 20+, TypeScript 5.8+", "Model Context Protocol server")
+    }
     
-    subgraph "External Services"
-        OpenAI[OpenAI API<br/>gpt-4o]
-        Secrets[AWS Secrets Manager]
-        S3[AWS S3<br/>Backups]
-    end
+    System_Ext(openai, "OpenAI API")
+    ContainerDb(db, "PostgreSQL 16", "PostgreSQL", "Relational database")
     
-    Browser -->|"HTTPS"| Nginx
-    Nginx -->|"HTTP"| Angular
-    Angular -->|"HTTP<br/>REST API<br/>JSON"| SpringBoot
-    MCPClient -->|"MCP Protocol<br/>stdio/JSON-RPC"| MCPServer
-    MCPServer -->|"HTTP<br/>REST API<br/>JSON"| SpringBoot
-    SpringBoot -->|"JDBC<br/>SQL"| PostgreSQL
-    SpringBoot -->|"HTTPS<br/>REST API<br/>Circuit Breaker"| OpenAI
-    SpringBoot -->|"HTTPS<br/>Get secrets"| Secrets
-    SpringBoot -->|"HTTP<br/>/actuator/prometheus"| Prometheus
-    SpringBoot -->|"HTTP<br/>JSON logs"| Loki
-    PostgreSQL -->|"pg_dump<br/>Daily backup"| S3
-    PostgreSQL -->|"WAL archive"| S3
-    Prometheus -->|"Query metrics"| Grafana
-    Loki -->|"Query logs"| Grafana
-    
-    style Angular fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style SpringBoot fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style MCPServer fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style PostgreSQL fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style Nginx fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style Prometheus fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style Grafana fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style Loki fill:#1168bd,stroke:#0b4884,color:#ffffff
+    Rel(dispatcher, spa, "Uses", "HTTPS")
+    Rel(spa, api, "Calls", "HTTPS/REST")
+    Rel(ai_agent, mcp, "Automates", "stdio")
+    Rel(mcp, api, "Calls", "HTTP/REST")
+    Rel(api, openai, "Calls", "HTTPS/REST")
+    Rel(api, db, "Reads/Writes", "JDBC")
 ```
 
-### Container Details
+### Containers
 
-#### 1. nginx (Reverse Proxy) - NEW
-**Technology:** nginx 1.24+, Let's Encrypt  
-**Purpose:** TLS termination, HTTPS enforcement  
-**Responsibilities:**
-- Terminate TLS/SSL connections
-- Redirect HTTP → HTTPS
-- Add security headers (HSTS)
-- Serve static files (Angular build)
+| Container | Technology | Port | Changes from E1 |
+|-----------|------------|------|-----------------|
+| **React SPA** | React 18.3+, TypeScript 5.8+, Vite 6.x | 5173 | **REWRITE** from Angular 17.3.0 |
+| **Spring Boot API** | Java 21, Spring Boot 4.0.x | 8080 | **REWRITE** from Java 17 + Spring Boot 3.2.5 |
+| **MCP Server** | Node.js 20+, TypeScript 5.8+ | stdio | Minor updates (Node 18 → 20) |
+| **PostgreSQL 16** | PostgreSQL 16 | 5432 | Upgraded from PostgreSQL 15 |
 
-**Configuration:**
-```nginx
-server {
-  listen 443 ssl http2;
-  ssl_certificate /etc/letsencrypt/live/serviceforge.internal/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/serviceforge.internal/privkey.pem;
-  
-  location / {
-    root /var/www/serviceforge;
-    try_files $uri $uri/ /index.html;
-  }
-  
-  location /api {
-    proxy_pass http://localhost:8080;
-  }
-}
-```
+### Container Responsibilities
 
----
+#### React SPA (NEW)
+**Purpose:** User interface for dispatchers
 
-#### 2. Spring Boot API (Backend Container) - ENHANCED
-**Technology:** Java 17, Spring Boot 3.2.5+, Spring Security, Resilience4j  
-**Changes from E1:**
-- ✅ Add Spring Boot Actuator (metrics endpoint)
-- ✅ Add Resilience4j (circuit breaker)
-- ✅ Add Spring Security (security headers only, no auth)
-- ✅ Add Logstash encoder (JSON logging)
-- ✅ Externalize secrets (AWS Secrets Manager)
+**Technology Stack:**
+- React 18.3+ (functional components + hooks)
+- TypeScript 5.8+ (strict mode)
+- Vite 6.x (build tool, HMR < 100ms)
+- Zustand 5.x (state management)
+- React Router 7.x (routing)
+- Material-UI 6.x (UI components)
+- Axios 1.x (HTTP client)
 
-**New Dependencies:**
-```xml
-<dependency>
-  <groupId>org.springframework.boot</groupId>
-  <artifactId>spring-boot-starter-actuator</artifactId>
-</dependency>
-<dependency>
-  <groupId>io.github.resilience4j</groupId>
-  <artifactId>resilience4j-spring-boot3</artifactId>
-</dependency>
-<dependency>
-  <groupId>net.logstash.logback</groupId>
-  <artifactId>logstash-logback-encoder</artifactId>
-</dependency>
-```
+**Key Features:**
+- Technician calendar (Feature 1)
+- Parts reservation UI (Feature 2 - NEW)
+- Chat interface (Feature 3)
+
+**Traceability to E1:**
+- Replaces: `frontend/` (Angular 17.3.0)
+- Component mapping in Section 9 of target-architecture.md
 
 ---
 
-#### 3. Angular SPA (Frontend Container) - UPGRADED
-**Technology:** Angular 17.3.12+ (upgraded from 17.3.0)  
-**Changes from E1:**
-- ✅ Upgrade to 17.3.12+ (fixes 8 CVEs)
-- ✅ Add frontend tests (Jasmine/Karma)
-- ✅ Add E2E tests (Playwright)
+#### Spring Boot API (REWRITE)
+**Purpose:** Business logic and data access
 
-**Build Output:** Static files served by nginx
+**Technology Stack:**
+- Java 21 LTS (virtual threads, pattern matching)
+- Spring Boot 4.0.x (new observability, virtual threads support)
+- Hibernate 6.6.x (ORM)
+- PostgreSQL JDBC 42.7.x (database driver)
+- Flyway 10.x (schema migrations)
 
----
+**Key Features:**
+- REST API (11 endpoints)
+- Pessimistic locking (parts reservation)
+- Idempotency (request ID)
+- Deterministic locking (deadlock prevention)
 
-#### 4. PostgreSQL (Data Container) - ENHANCED
-**Technology:** PostgreSQL 15+  
-**Changes from E1:**
-- ✅ Enable WAL archiving (point-in-time recovery)
-- ✅ Daily pg_dump backups to S3
-- ✅ Secrets from AWS Secrets Manager (not hardcoded)
-
-**Configuration:**
-```ini
-# postgresql.conf
-archive_mode = on
-archive_command = 'aws s3 cp %p s3://serviceforge-backups/wal/%f'
-wal_level = replica
-```
+**Traceability to E1:**
+- Replaces: `backend/` (Java 17 + Spring Boot 3.2.5)
+- All controllers rewritten for Spring Boot 4
+- Service layer logic preserved (behavioral equivalence)
 
 ---
 
-#### 5. Prometheus (Metrics) - NEW
-**Technology:** Prometheus 2.x  
-**Purpose:** Metrics collection and alerting  
-**Responsibilities:**
-- Scrape /actuator/prometheus endpoint (15s interval)
-- Store time-series metrics (30 days retention)
-- Evaluate alerting rules
-- Send alerts to Alertmanager
+#### MCP Server (MINOR UPDATES)
+**Purpose:** AI agent integration
 
-**Metrics Collected:**
-- HTTP request rate, error rate, response time
-- JVM heap usage, GC pauses, thread count
-- Database connection pool usage
-- Business metrics (jobs/hour, reservations/hour)
+**Technology Stack:**
+- Node.js 20+ (upgraded from 18)
+- TypeScript 5.8+ (upgraded from 5.4)
+- @modelcontextprotocol/sdk 1.12.1
 
----
+**Key Features:**
+- 2 MCP tools: `get_technician_availability`, `reserve_part_for_job`
+- stdio communication with AI agents
 
-#### 6. Grafana (Dashboards) - NEW
-**Technology:** Grafana 10.x  
-**Purpose:** Metrics visualization  
-**Responsibilities:**
-- Display real-time dashboards
-- Query Prometheus and Loki
-- Alert visualization
-
-**Dashboards:**
-1. System Health (uptime, error rate, response time)
-2. Business Metrics (jobs, reservations, chat usage)
-3. Infrastructure (CPU, memory, disk, network)
+**Traceability to E1:**
+- Minimal changes from `mcp-server/`
+- Node.js 18 → 20 upgrade
+- TypeScript 5.4 → 5.8 upgrade
 
 ---
 
-#### 7. Loki (Logs) - NEW
-**Technology:** Loki 2.x  
-**Purpose:** Log aggregation  
-**Responsibilities:**
-- Collect JSON logs from Spring Boot
-- Index logs by timestamp and labels
-- Provide log query interface (LogQL)
+#### PostgreSQL 16 (UPGRADE)
+**Purpose:** Data persistence
 
-**Log Format:**
-```json
-{
-  "timestamp": "2026-12-10T14:30:00Z",
-  "level": "INFO",
-  "logger": "com.serviceforge.controller.TechnicianController",
-  "message": "GET /api/technicians",
-  "correlationId": "abc123",
-  "userId": "dispatcher"
-}
-```
+**Technology Stack:**
+- PostgreSQL 16 (upgraded from 15)
+- Schema unchanged (backward compatible)
+
+**Key Features:**
+- 5 tables: technicians, jobs, parts, reservations, chat_pending_reservations
+- Foreign keys, CHECK constraints
+- Row-level locking (SELECT FOR UPDATE)
+
+**Traceability to E1:**
+- Schema unchanged from E1
+- In-place upgrade (PostgreSQL 15 → 16)
 
 ---
 
-### Changes from E1 Baseline
+## Level 3: Component Diagram
 
-| Container | E1 Status | Target Status | Change Type |
-|-----------|-----------|---------------|-------------|
-| **nginx** | ❌ Not present | ✅ Added | New container |
-| **Spring Boot** | ✅ Present | ✅ Enhanced | Upgraded |
-| **Angular** | ✅ Present | ✅ Upgraded | Security patch |
-| **PostgreSQL** | ✅ Present | ✅ Enhanced | Backup config |
-| **MCP Server** | ✅ Present | ✅ Maintained | No changes |
-| **Prometheus** | ❌ Not present | ✅ Added | New container |
-| **Grafana** | ❌ Not present | ✅ Added | New container |
-| **Loki** | ❌ Not present | ✅ Added | New container |
-
----
-
-## Level 3: Component Diagram (Backend Container)
-
-### Target State Components
+### Backend Components (Spring Boot 4)
 
 ```mermaid
-graph TB
-    subgraph "Spring Boot API Container"
-        subgraph "Controller Layer"
-            TechCtrl[TechnicianController<br/>@RestController]
-            ResvCtrl[ReservationController<br/>@RestController]
-            ChatCtrl[ChatController<br/>@RestController]
-        end
-        
-        subgraph "Service Layer"
-            TechSvc[TechnicianAvailabilityService<br/>@Service]
-            PartSvc[PartsReservationService<br/>@Service]
-            ChatOrch[ChatOrchestrator<br/>@Service<br/>+ @CircuitBreaker]
-            OpenAIClient[OpenAiChatClient<br/>@Component]
-            MCPClient[McpStdioClient<br/>@Component]
-        end
-        
-        subgraph "Repository Layer"
-            TechRepo[TechnicianRepository<br/>@Repository]
-            JobRepo[JobRepository<br/>@Repository]
-            PartRepo[PartRepository<br/>@Repository<br/>+ @Lock PESSIMISTIC]
-            ResvRepo[ReservationRepository<br/>@Repository]
-            ChatRepo[ChatPendingReservationRepository<br/>@Repository]
-        end
-        
-        subgraph "Security Layer - NEW"
-            SecConfig[SecurityConfig<br/>@Configuration<br/>Security Headers]
-        end
-        
-        subgraph "Observability Layer - NEW"
-            Actuator[Spring Boot Actuator<br/>/actuator/prometheus<br/>/actuator/health]
-            LogConfig[Logback Config<br/>JSON Logging]
-        end
-    end
+C4Component
+    title Component Diagram - Spring Boot API (Target State)
+
+    Container_Boundary(api, "Spring Boot API") {
+        Component(controllers, "Controllers", "Spring MVC", "REST endpoints (11 endpoints)")
+        Component(services, "Services", "Spring @Service", "Business logic")
+        Component(repositories, "Repositories", "Spring Data JPA", "Data access")
+        Component(entities, "Entities", "JPA", "Domain model (5 entities)")
+        Component(critics, "Critics", "Business Rules", "Reservation approval logic")
+        Component(clients, "Clients", "HTTP", "OpenAI API client")
+    }
     
-    TechCtrl -->|uses| TechSvc
-    ResvCtrl -->|uses| PartSvc
-    ChatCtrl -->|uses| ChatOrch
+    ContainerDb(db, "PostgreSQL 16")
+    System_Ext(openai, "OpenAI API")
     
-    ChatOrch -->|@CircuitBreaker| OpenAIClient
-    
-    TechSvc -->|uses| TechRepo
-    TechSvc -->|uses| JobRepo
-    PartSvc -->|uses| PartRepo
-    PartSvc -->|uses| ResvRepo
-    
-    SecConfig -->|configures| TechCtrl
-    SecConfig -->|configures| ResvCtrl
-    SecConfig -->|configures| ChatCtrl
-    
-    Actuator -->|exposes| TechSvc
-    Actuator -->|exposes| PartSvc
-    Actuator -->|exposes| ChatOrch
-    
-    style SecConfig fill:#ff9900,stroke:#cc7a00,color:#ffffff
-    style Actuator fill:#ff9900,stroke:#cc7a00,color:#ffffff
-    style LogConfig fill:#ff9900,stroke:#cc7a00,color:#ffffff
+    Rel(controllers, services, "Calls")
+    Rel(services, repositories, "Calls")
+    Rel(services, critics, "Calls")
+    Rel(services, clients, "Calls")
+    Rel(repositories, entities, "Maps")
+    Rel(repositories, db, "Reads/Writes", "JDBC")
+    Rel(clients, openai, "Calls", "HTTPS")
 ```
 
-### New Components
+### Backend Component Details
 
-#### SecurityConfig (NEW)
-**Purpose:** Configure security headers without authentication  
-**Responsibilities:**
-- Add HSTS header (max-age=31536000)
-- Add CSP header (default-src 'self')
-- Add X-Frame-Options: DENY
-- Add X-Content-Type-Options: nosniff
+| Component | Responsibility | Classes | Changes from E1 |
+|-----------|----------------|---------|-----------------|
+| **Controllers** | REST endpoints | 3 controllers, 11 endpoints | **REWRITE** for Spring Boot 4 |
+| **Services** | Business logic | 3 services | Preserve logic, update APIs |
+| **Repositories** | Data access | 5 repositories | Minor updates (Hibernate 6.6) |
+| **Entities** | Domain model | 5 entities | No changes |
+| **Critics** | Business rules | 2 critics | No changes |
+| **Clients** | External APIs | 2 clients | No changes |
 
-**Implementation:**
-```java
-@Configuration
-@EnableWebSecurity
-public class SecurityConfig {
-  @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    http
-      .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
-      .headers(headers -> headers
-        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'"))
-        .frameOptions(frame -> frame.deny())
-        .httpStrictTransportSecurity(hsts -> hsts.maxAgeInSeconds(31536000))
-      )
-      .csrf(csrf -> csrf.disable());
-    return http.build();
-  }
-}
+---
+
+### Frontend Components (React)
+
+```mermaid
+C4Component
+    title Component Diagram - React SPA (Target State)
+
+    Container_Boundary(spa, "React SPA") {
+        Component(pages, "Pages", "React Components", "Top-level routes (3 pages)")
+        Component(features, "Features", "React Components", "Feature components (3 features)")
+        Component(shared, "Shared", "React Components", "Reusable components (Header, Loading)")
+        Component(hooks, "Hooks", "Custom Hooks", "API calls, state management")
+        Component(stores, "Stores", "Zustand", "Global state (reservations, chat)")
+        Component(api, "API Client", "Axios", "HTTP client")
+    }
+    
+    Container(backend, "Spring Boot API")
+    
+    Rel(pages, features, "Renders")
+    Rel(pages, shared, "Renders")
+    Rel(features, hooks, "Calls")
+    Rel(features, stores, "Reads/Writes")
+    Rel(hooks, api, "Calls")
+    Rel(api, backend, "Calls", "HTTPS/REST")
 ```
 
----
+### Frontend Component Details
 
-#### Spring Boot Actuator (NEW)
-**Purpose:** Expose metrics and health endpoints  
-**Endpoints:**
-- `/actuator/health` - Health check (liveness/readiness)
-- `/actuator/prometheus` - Prometheus metrics
-- `/actuator/info` - Application info
-
-**Configuration:**
-```yaml
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,prometheus,info
-  metrics:
-    export:
-      prometheus:
-        enabled: true
-```
+| Component | Responsibility | Files | Traceability to E1 |
+|-----------|----------------|-------|-------------------|
+| **Pages** | Top-level routes | 3 pages | NEW (Angular had no routing) |
+| **Features** | Feature components | 3 features | Rewrite from Angular components |
+| **Shared** | Reusable components | Header, Loading, ErrorBoundary | Rewrite from Angular components |
+| **Hooks** | API calls, state | `useTechnicians()`, `useReservations()`, `useChat()` | NEW (replaces Angular services) |
+| **Stores** | Global state | Zustand stores | NEW (replaces RxJS) |
+| **API Client** | HTTP client | Axios | NEW (replaces Angular HttpClient) |
 
 ---
 
-#### Circuit Breaker (NEW)
-**Purpose:** Protect against OpenAI API failures  
-**Configuration:**
-```java
-@Service
-public class ChatOrchestrator {
-  @CircuitBreaker(name = "openai", fallbackMethod = "fallbackChatResponse")
-  public ChatResponse chat(ChatRequest request) {
-    return openAiClient.complete(request);
-  }
-  
-  private ChatResponse fallbackChatResponse(ChatRequest request, Exception e) {
-    return new ChatResponse("Chat service temporarily unavailable.", null, null);
-  }
-}
-```
+## Traceability Matrix
+
+### Backend Traceability (E1 → E2)
+
+| E1 Component (Spring Boot 3) | E2 Component (Spring Boot 4) | Migration Type |
+|------------------------------|------------------------------|----------------|
+| `TechnicianController` | `TechnicianController` | **REWRITE** (Spring Boot 4 patterns) |
+| `ReservationController` | `ReservationController` | **REWRITE** (Spring Boot 4 patterns) |
+| `ChatController` | `ChatController` | **REWRITE** (Spring Boot 4 patterns) |
+| `TechnicianAvailabilityService` | `TechnicianAvailabilityService` | **UPDATE** (preserve logic) |
+| `PartsReservationService` | `PartsReservationService` | **UPDATE** (preserve logic) |
+| `ChatOrchestrator` | `ChatOrchestrator` | **UPDATE** (preserve logic) |
+| `TechnicianRepository` | `TechnicianRepository` | **MINOR UPDATE** (Hibernate 6.6) |
+| `JobRepository` | `JobRepository` | **MINOR UPDATE** (Hibernate 6.6) |
+| `PartRepository` | `PartRepository` | **MINOR UPDATE** (Hibernate 6.6) |
+| `ReservationRepository` | `ReservationRepository` | **MINOR UPDATE** (Hibernate 6.6) |
+| `ChatPendingReservationRepository` | `ChatPendingReservationRepository` | **MINOR UPDATE** (Hibernate 6.6) |
+| `Technician` | `Technician` | **NO CHANGE** |
+| `Job` | `Job` | **NO CHANGE** |
+| `Part` | `Part` | **NO CHANGE** |
+| `Reservation` | `Reservation` | **NO CHANGE** |
+| `ChatPendingReservation` | `ChatPendingReservation` | **NO CHANGE** |
+| `ReservationCritic` | `ReservationCritic` | **NO CHANGE** |
+| `RuleBasedReservationCritic` | `RuleBasedReservationCritic` | **NO CHANGE** |
+| `OpenAiChatClient` | `OpenAiChatClient` | **NO CHANGE** |
+| `McpStdioClient` | `McpStdioClient` | **NO CHANGE** |
+
+**Summary:**
+- **REWRITE:** 3 controllers (Spring Boot 4 breaking changes)
+- **UPDATE:** 3 services (preserve logic, update APIs)
+- **MINOR UPDATE:** 5 repositories (Hibernate 6.6)
+- **NO CHANGE:** 10 classes (entities, critics, clients)
 
 ---
 
-### Changes from E1 Baseline
+### Frontend Traceability (E1 → E2)
 
-| Component | E1 Status | Target Status | Change Type |
-|-----------|-----------|---------------|-------------|
-| **Controllers** | ✅ Present | ✅ Maintained | No changes |
-| **Services** | ✅ Present | ✅ Enhanced | Add @CircuitBreaker |
-| **Repositories** | ✅ Present | ✅ Maintained | No changes |
-| **SecurityConfig** | ❌ Not present | ✅ Added | New component |
-| **Actuator** | ❌ Not present | ✅ Added | New component |
-| **LogConfig** | ⚠️ Default | ✅ Enhanced | JSON logging |
+| E1 Component (Angular) | E2 Component (React) | Migration Type |
+|------------------------|----------------------|----------------|
+| `TechnicianCalendarComponent` | `TechnicianCalendar.tsx` | **REWRITE** (React functional component) |
+| `ChatComponent` | `Chat.tsx` | **REWRITE** (React functional component) |
+| `AppComponent` | `App.tsx` | **REWRITE** (React functional component) |
+| `HeaderComponent` | `Header.tsx` | **REWRITE** (React functional component) |
+| `TechnicianService` | `useTechnicians()` hook | **REWRITE** (custom hook) |
+| `ChatService` | `useChat()` hook | **REWRITE** (custom hook) |
+| N/A (MCP only) | `PartsReservation.tsx` | **NEW** (React component) |
+| N/A (MCP only) | `useReservations()` hook | **NEW** (custom hook) |
 
----
-
-## Traceability Tables
-
-### Level 1: System Context Traceability
-
-| Element | E1 Baseline | Target State | ADR Reference |
-|---------|-------------|--------------|---------------|
-| **Dispatcher → ServiceForge** | HTTP | HTTPS | ADR-002 |
-| **ServiceForge → OpenAI** | Direct call | Circuit breaker | ADR-005 |
-| **ServiceForge → Secrets** | Hardcoded | AWS Secrets Manager | ADR-003 |
-| **ServiceForge → Monitoring** | None | Prometheus/Grafana | ADR-006 |
-
----
-
-### Level 2: Container Traceability
-
-| Container | E1 Baseline | Target State | ADR Reference |
-|-----------|-------------|--------------|---------------|
-| **nginx** | Not present | Added (HTTPS) | ADR-002 |
-| **Spring Boot** | 3.2.5 | 3.2.5+ (Actuator, Resilience4j) | ADR-005, ADR-006 |
-| **Angular** | 17.3.0 (8 CVEs) | 17.3.12+ (0 CVEs) | ADR-001 |
-| **PostgreSQL** | No backups | WAL + pg_dump | ADR-008 |
-| **Prometheus** | Not present | Added (metrics) | ADR-006 |
-| **Grafana** | Not present | Added (dashboards) | ADR-006 |
-| **Loki** | Not present | Added (logs) | ADR-006 |
-
----
-
-### Level 3: Component Traceability
-
-| Component | E1 Baseline | Target State | ADR Reference |
-|-----------|-------------|--------------|---------------|
-| **SecurityConfig** | Not present | Added (headers) | ADR-004 |
-| **Actuator** | Not present | Added (metrics) | ADR-006 |
-| **Circuit Breaker** | Not present | Added (OpenAI) | ADR-005 |
-| **JSON Logging** | Plain text | Structured JSON | ADR-006 |
+**Summary:**
+- **REWRITE:** 4 components (Angular → React)
+- **NEW:** 2 components (Parts Reservation UI)
+- **REWRITE:** 2 services → custom hooks
 
 ---
 
 ## Deployment Architecture
 
-### Target Deployment Model
+### Development Environment
 
-```mermaid
-graph TB
-    subgraph "Production Environment"
-        subgraph "Application Tier"
-            LB[Load Balancer<br/>nginx]
-            App1[Spring Boot<br/>Instance 1]
-            App2[Spring Boot<br/>Instance 2]
-        end
-        
-        subgraph "Data Tier"
-            DB[(PostgreSQL<br/>Primary)]
-            DBReplica[(PostgreSQL<br/>Read Replica)]
-        end
-        
-        subgraph "Monitoring Tier"
-            Prom[Prometheus]
-            Graf[Grafana]
-            Loki2[Loki]
-        end
-        
-        subgraph "External Services"
-            S3[AWS S3<br/>Backups]
-            Secrets2[AWS Secrets Manager]
-        end
-    end
-    
-    LB --> App1
-    LB --> App2
-    App1 --> DB
-    App2 --> DB
-    App1 --> DBReplica
-    App2 --> DBReplica
-    DB --> S3
-    App1 --> Prom
-    App2 --> Prom
-    App1 --> Loki2
-    App2 --> Loki2
-    Prom --> Graf
-    Loki2 --> Graf
-    App1 --> Secrets2
-    App2 --> Secrets2
-    
-    style LB fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style App1 fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style App2 fill:#1168bd,stroke:#0b4884,color:#ffffff
-    style DB fill:#1168bd,stroke:#0b4884,color:#ffffff
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Developer Workstation                                        │
+│                                                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │ React SPA    │  │ Spring Boot  │  │ PostgreSQL   │     │
+│  │ (Vite dev)   │  │ (Maven)      │  │ (Docker)     │     │
+│  │ Port 5173    │  │ Port 8080    │  │ Port 5432    │     │
+│  └──────────────┘  └──────────────┘  └──────────────┘     │
+│         │                  │                  │             │
+│         └──────────────────┴──────────────────┘             │
+│                     localhost                               │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-### Deployment Characteristics
+**Commands:**
+```bash
+# Terminal 1: Backend
+cd backend && mvn spring-boot:run
 
-| Characteristic | Target State | Rationale |
-|----------------|--------------|-----------|
-| **Horizontal Scaling** | 2+ instances | Stateless backend |
-| **Load Balancing** | nginx round-robin | Simple, effective |
-| **Database** | Primary + read replica | Read scalability |
-| **Backups** | S3 (daily + WAL) | Durability, compliance |
-| **Secrets** | AWS Secrets Manager | Security best practice |
-| **Monitoring** | Centralized stack | Single pane of glass |
+# Terminal 2: Frontend
+cd frontend && npm run dev
 
----
-
-## Summary
-
-### Target Architecture Improvements
-
-| Area | E1 Score | Target Score | Key Changes |
-|------|----------|--------------|-------------|
-| **Security** | 5/10 | 9/10 | HTTPS, secrets, CVE fixes |
-| **Operations** | 4/10 | 9/10 | Monitoring, CI/CD, backups |
-| **Resilience** | 6/10 | 8/10 | Circuit breaker, backups |
-| **Observability** | 2/10 | 9/10 | Metrics, logs, dashboards |
-
-### Implementation Effort
-
-| Phase | Effort | Priority | ADRs |
-|-------|--------|----------|------|
-| **Phase 1: Security** | 8-12h | P0 | ADR-001, ADR-002, ADR-003, ADR-004 |
-| **Phase 2: Operations** | 16-20h | P1 | ADR-006, ADR-007, ADR-008 |
-| **Phase 3: Resilience** | 2-4h | P1 | ADR-005 |
-
-**Total Effort:** 26-36 hours (3-5 days)
+# Terminal 3: Database
+docker run -d -p 5432:5432 postgres:16-alpine
+```
 
 ---
 
-**Document Status:** Draft for Review  
-**Last Updated:** 2026-12-10  
-**Version:** 1.0
+### Production Environment (Target)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ AWS / Cloud Provider                                         │
+│                                                              │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ Load Balancer (ALB)                                   │  │
+│  │ - HTTPS/TLS 1.3 termination                          │  │
+│  │ - Rate limiting (100 req/min)                        │  │
+│  └──────────────────────────────────────────────────────┘  │
+│         │                                                    │
+│         ├─────────────────┬─────────────────┐              │
+│         │                 │                 │              │
+│  ┌──────▼──────┐   ┌──────▼──────┐   ┌──────▼──────┐     │
+│  │ Spring Boot │   │ Spring Boot │   │ Spring Boot │     │
+│  │ Instance 1  │   │ Instance 2  │   │ Instance 3  │     │
+│  │ (Docker)    │   │ (Docker)    │   │ (Docker)    │     │
+│  └─────────────┘   └─────────────┘   └─────────────┘     │
+│         │                 │                 │              │
+│         └─────────────────┴─────────────────┘              │
+│                           │                                 │
+│                  ┌────────▼────────┐                       │
+│                  │ PostgreSQL 16   │                       │
+│                  │ (RDS)           │                       │
+│                  └─────────────────┘                       │
+│                                                              │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ Monitoring                                            │  │
+│  │ - Prometheus (metrics)                               │  │
+│  │ - Grafana (dashboards)                               │  │
+│  │ - ELK (logs)                                         │  │
+│  └──────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Key Features:**
+- **Load Balancer:** HTTPS termination, rate limiting
+- **Horizontal Scaling:** 3+ Spring Boot instances (stateless)
+- **Database:** PostgreSQL 16 (AWS RDS, managed)
+- **Monitoring:** Prometheus + Grafana + ELK
+- **Secrets:** AWS Secrets Manager
+
+---
+
+## Technology Stack Summary
+
+### Backend (Spring Boot 4)
+
+| Layer | Technology | Version | Purpose |
+|-------|------------|---------|---------|
+| **Language** | Java | 21 LTS | Virtual threads, pattern matching |
+| **Framework** | Spring Boot | 4.0.x | REST API, dependency injection |
+| **ORM** | Hibernate | 6.6.x | Object-relational mapping |
+| **Database** | PostgreSQL | 16 | Relational database |
+| **Build** | Maven | 3.9.x | Build automation |
+| **Testing** | JUnit 5 + Mockito | 5.x | Unit + integration tests |
+
+---
+
+### Frontend (React)
+
+| Layer | Technology | Version | Purpose |
+|-------|------------|---------|---------|
+| **Framework** | React | 18.3+ | UI library |
+| **Language** | TypeScript | 5.8+ | Type safety |
+| **Build** | Vite | 6.x | Fast builds, HMR |
+| **State** | Zustand | 5.x | State management |
+| **Routing** | React Router | 7.x | Client-side routing |
+| **Forms** | React Hook Form | 7.x | Form validation |
+| **UI** | Material-UI | 6.x | UI components |
+| **HTTP** | Axios | 1.x | HTTP client |
+| **Testing** | Vitest + RTL | Latest | Unit + integration tests |
+
+---
+
+## Success Criteria
+
+### Functional Equivalence
+✅ All 11 API endpoints return identical responses (E1 vs E2)  
+✅ All 3 features work identically (E2E tests pass)  
+✅ Database state identical after same operations  
+
+### Performance
+✅ P95 response time ≤ E1 baseline (or better with virtual threads)  
+✅ Frontend load time ≤ E1 baseline (Vite should be faster)  
+
+### Quality
+✅ Backend test coverage ≥ 85% (maintain E1 level)  
+✅ Frontend test coverage ≥ 80% (improve from E1's 0%)  
+✅ Zero high/critical CVEs  
+
+---
+
+**Document Owner:** Architecture Team  
+**Approval Required:** Tech Lead, Product Owner  
+**Traceability:** E1 architecture in `docs/reverse-engineering/17-architecture-c4.md`

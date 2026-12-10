@@ -1,0 +1,227 @@
+# E2 Target Design Pipeline - Stack Migration Edition
+
+## Critical Context: This is a STACK MIGRATION, not in-place modernization
+
+**Current Stack (E1 Baseline):**
+- Java 17
+- Spring Boot 3.2.5
+- Angular 17.3.0
+- PostgreSQL 15
+- Maven + npm
+
+**Target Stack (E2 Goal):**
+- Java 21 (LTS)
+- Spring Boot 4.x
+- React 18+
+- PostgreSQL 16+
+- Maven + npm
+
+**Migration Type:** Full rewrite with behavioral equivalence validation
+
+---
+
+## Modified Step 1: Architecture & ADRs
+
+### Additional ADRs Required for Stack Migration:
+
+**ADR-STACK-001: Java 21 Migration**
+- Context: Java 17 → Java 21 (2 LTS versions)
+- Decision: Adopt virtual threads, pattern matching, sequenced collections
+- Consequences: Performance gains, modern syntax, breaking changes
+- Alternatives: Stay on Java 17, migrate to Java 23
+
+**ADR-STACK-002: Spring Boot 4 Migration**
+- Context: Spring Boot 3 → Spring Boot 4
+- Decision: Adopt new observability, virtual threads support
+- Consequences: Breaking changes in actuator, security config
+- Alternatives: Stay on Spring Boot 3, wait for Spring Boot 5
+
+**ADR-STACK-003: Angular → React Migration**
+- Context: Replace Angular with React
+- Decision: Use React 18+ with TypeScript, Vite build tool
+- Consequences: Complete frontend rewrite, new component patterns
+- Alternatives: Stay on Angular, migrate to Vue/Svelte
+- Rationale: Better ecosystem, simpler state management, faster builds
+
+**ADR-STACK-004: Build Tool Strategy**
+- Context: Maven (backend) + npm (frontend)
+- Decision: Keep Maven for backend, switch to Vite for React frontend
+- Consequences: Faster dev builds, modern tooling
+- Alternatives: Webpack, Turbopack, esbuild
+
+### Modified Section 2: Scope & Constraints
+
+**Technology Stack (TARGET - NOT CURRENT):**
+
+| Layer | Technology | Version | Migration Path |
+|-------|------------|---------|----------------|
+| **Backend** | Spring Boot | 4.x | Rewrite controllers, update security config |
+| **Language** | Java | 21 | Adopt virtual threads, pattern matching |
+| **Frontend** | React | 18+ | Complete rewrite from Angular |
+| **Database** | PostgreSQL | 16+ | Schema compatible, upgrade only |
+| **MCP** | Node.js + TS | 20+/5.8+ | Minor updates |
+| **Build** | Maven + Vite | Latest | Replace npm scripts with Vite |
+
+---
+
+## Modified Step 2: Planning & Routing
+
+### Routing Strategy Changes:
+
+**Lift-and-Shift: 0%** (nothing can be lifted - stack is changing)
+
+**Automated Transform: 20%**
+- Database layer (JPA entities - minor changes)
+- DTOs (mostly compatible)
+- Utility classes
+
+**Rewrite: 70%**
+- All controllers (Spring Boot 4 patterns)
+- All Angular components → React components
+- Service layer (virtual threads, new patterns)
+- MCP server (Node 20 features)
+
+**Exclude: 10%**
+- Dead code (same as before)
+
+### Timeline Adjustment:
+
+**Original (in-place):** 12 weeks  
+**Stack Migration:** 20-24 weeks
+
+**Reason:** Complete frontend rewrite + backend breaking changes
+
+### Sprint Plan (4-week sprints):
+
+**Sprint 1-2:** Backend Migration (Java 21 + Spring Boot 4)
+**Sprint 3-4:** Database + Infrastructure
+**Sprint 5-6:** React Frontend - Core Components
+**Sprint 7-8:** React Frontend - Features
+**Sprint 9-10:** Integration + Testing
+**Sprint 11-12:** Performance + Production Readiness
+
+---
+
+## Modified Step 3: Stories, LLD & Test Design
+
+### Frontend Stories - Special Handling:
+
+Every Angular component story needs:
+
+**Legacy Component:** `<component-name>.component.ts`  
+**Target Component:** `<ComponentName>.tsx`  
+**Migration Strategy:** Rewrite (not port)  
+**Behavioral Equivalence:** Reference E1 regression baseline
+
+### LLD Specs - Stack-Specific:
+
+**Backend LLDs must include:**
+- Java 21 features used (virtual threads, pattern matching)
+- Spring Boot 4 breaking changes addressed
+- Migration from Spring Boot 3 patterns
+
+**Frontend LLDs must include:**
+- React component structure
+- State management approach (Context API, Zustand, Redux)
+- Routing strategy (React Router)
+- Form handling (React Hook Form)
+- HTTP client (Axios, Fetch API)
+
+### Test Strategy - Equivalence Focus:
+
+**Critical:** Every target test must prove behavioral equivalence to legacy
+
+**Equivalence Harness Structure:**
+
+```
+Target Test: <React component test>
+Legacy Baseline: <Angular component test from E1>
+Expected Parity: <specific behavior that must match>
+Validation Method: <how to prove equivalence>
+```
+
+---
+
+## Success Criteria (Modified)
+
+**Architecture Validation:**
+- Score >= 85 (same as before)
+- All 4 stack migration ADRs present
+- Java 21 + Spring Boot 4 + React explicitly documented
+- Migration risks identified
+
+**Planning Validation:**
+- 0% Lift-and-Shift (enforced)
+- 70% Rewrite (frontend + backend)
+- 20-24 week timeline (not 12 weeks)
+- Stack migration tasks in backlog
+
+**Stories/LLD Validation:**
+- Every Angular component mapped to React equivalent
+- Every Spring Boot 3 controller mapped to Spring Boot 4 pattern
+- Equivalence harness covers all user-facing behavior
+
+---
+
+## Guardrails (Stack Migration Specific)
+
+1. **No Lift-and-Shift:** If routing table shows >0% lift-and-shift, FAIL validation
+2. **ADR Coverage:** All 4 stack ADRs must be present and approved
+3. **Timeline Realism:** Any plan <20 weeks must be rejected
+4. **Equivalence Proof:** Every target component must reference legacy baseline
+
+---
+
+## Output Folder Structure (Same as before)
+
+```
+docs/modernization/
+├── architecture/
+│   ├── target-architecture.md (Java 21 + Spring Boot 4 + React)
+│   ├── adr-log.md (includes 4 stack migration ADRs)
+│   ├── c4-target-state.md
+│   ├── design-validation-report.md
+│   └── gate-1-record.md
+├── plan/
+│   ├── complexity-routing-table.md (0% lift-and-shift)
+│   ├── modernization-plan.md (20-24 weeks)
+│   ├── task-backlog.md
+│   ├── risk-register.md
+│   └── token-spend-forecast.md
+├── stories/
+│   └── feature-stories.md (Angular → React mappings)
+├── lld-specs/
+│   ├── <module>-backend.md (Spring Boot 4 patterns)
+│   └── <module>-frontend.md (React patterns)
+└── test-scenarios/
+    ├── <capability>.feature
+    └── target-test-strategy.md (equivalence harness)
+```
+
+---
+
+## Key Differences from In-Place Modernization
+
+| Aspect | In-Place | Stack Migration |
+|--------|----------|-----------------|
+| Lift-and-Shift | 39% | 0% |
+| Rewrite | 17% | 70% |
+| Timeline | 12 weeks | 20-24 weeks |
+| ADRs | 8 | 12+ (includes 4 stack ADRs) |
+| Frontend | Upgrade Angular | Rewrite in React |
+| Backend | Minor changes | Rewrite controllers, adopt Java 21 |
+| Risk | Medium | High |
+| Equivalence Testing | Nice-to-have | Critical |
+
+---
+
+## Agent Instructions
+
+When implementing E2 agents for stack migration:
+
+1. **Architecture Agent:** Must generate Java 21 + Spring Boot 4 + React architecture
+2. **Validator Agent:** Must enforce 0% lift-and-shift, check stack ADRs
+3. **Planner Agent:** Must route 70% to rewrite, timeline 20-24 weeks
+4. **Feature/Test Agent:** Must create Angular → React mappings, equivalence harness
+
+**Failure Mode:** If any agent produces in-place modernization plan, STOP and regenerate.

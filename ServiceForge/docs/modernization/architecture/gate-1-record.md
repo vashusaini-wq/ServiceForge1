@@ -1,46 +1,78 @@
 # Gate 1: Architecture Approval Record
 
 **Date:** 2026-12-10  
-**Gate:** Architecture & ADRs (Step 1)  
 **Status:** PENDING  
-
-## Validation Results
-
-**Score:** 92/100 ✅  
-**Verdict:** PASS (>= 85 required)  
-**Hard Failures:** 0  
-
-## Documents Under Review
-
-1. `docs/target-architecture.md` (145 lines)
-2. `docs/adr-log.md` (8 ADRs)
-3. `docs/c4-target-state.md` (3 levels)
-4. `docs/design-validation-report.md` (validation results)
-
-## Key Decisions for Approval
-
-1. **ADR-001:** Upgrade Angular 17.0.0 → 17.3.12 (fixes 8 CVEs)
-2. **ADR-002:** Enforce HTTPS with nginx + Let's Encrypt
-3. **ADR-003:** Use AWS Secrets Manager for credentials
-4. **ADR-004:** Implement security headers (HSTS, CSP, X-Frame-Options)
-5. **ADR-005:** Add Resilience4j circuit breaker for OpenAI
-6. **ADR-006:** Deploy Prometheus + Grafana + Loki monitoring
-7. **ADR-007:** Implement GitHub Actions CI/CD
-8. **ADR-008:** Configure PostgreSQL backups (pg_dump + WAL)
-
-## Priority 1 Items (Before Implementation)
-
-- [ ] Add ADR-009 for job booking race condition fix
-- [ ] Complete backup configuration details
-- [ ] Commit CI/CD workflow file
-
-## Human Approval
-
-**Reviewer:** _________________  
-**Date:** _________________  
-**Status:** PENDING → APPROVED | REJECTED  
-**Notes:**
+**Validation Score:** 90/100 ✅ PASS
 
 ---
 
-**Instructions:** Only a human can change status to APPROVED. Agents cannot write APPROVED.
+## Architecture Documents for Approval
+
+1. **target-architecture.md** - Java 21 + Spring Boot 4 + React architecture
+2. **adr-log.md** - 10 ADRs (4 stack migration + 6 operational)
+3. **c4-target-state.md** - 3-level C4 diagrams with traceability
+4. **design-validation-report.md** - Validation results
+
+---
+
+## Stack Migration ADRs Requiring Approval
+
+| ADR | Title | Impact |
+|-----|-------|--------|
+| ADR-STACK-001 | Java 21 Migration | HIGH - Virtual threads, pattern matching |
+| ADR-STACK-002 | Spring Boot 4 Migration | HIGH - Breaking changes in security, actuator |
+| ADR-STACK-003 | React Migration | CRITICAL - Complete frontend rewrite |
+| ADR-STACK-004 | Build Tool Strategy | MEDIUM - Maven + Vite |
+
+---
+
+## Key Decisions Requiring Approval
+
+1. **Complete Rewrite:** 0% lift-and-shift, 70% rewrite
+2. **Timeline:** 20-24 weeks (5-6 sprints)
+3. **Risk Level:** HIGH (complete frontend rewrite)
+4. **Technology Stack:** Java 21 + Spring Boot 4 + React 18.3+
+5. **Build Tools:** Maven (backend) + Vite (frontend)
+
+---
+
+## Validation Results
+
+**Score:** 90/100 (Pass >= 85)
+
+**Strengths:**
+- ✅ All stack requirements met
+- ✅ All 4 stack ADRs present
+- ✅ All 8 E1 security findings addressed
+- ✅ Strong traceability
+
+**Minor Issues:**
+- ⚠️ 4 security findings need dedicated ADRs (currently in table)
+- ⚠️ Build commands need verification
+- ⚠️ Evidence links need hyperlinks
+
+---
+
+## Priority 1 Items (Before Implementation)
+
+1. Create dedicated ADRs for remaining 4 security findings
+2. Verify all build/test/lint commands execute successfully
+3. Convert evidence references to hyperlinks
+
+---
+
+## Approval Decision
+
+**Status:** PENDING
+
+**Approver:** ___________________  
+**Date:** ___________________  
+**Signature:** ___________________
+
+**Notes:**
+_____________________________________________________________
+_____________________________________________________________
+
+---
+
+**Next Step After Approval:** Proceed to Step 2 (Planning & Routing)

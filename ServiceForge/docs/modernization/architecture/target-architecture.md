@@ -1,494 +1,693 @@
-# ServiceForge Target Architecture
+# Target Architecture - ServiceForge Stack Migration
 
-**Version:** 1.0  
-**Date:** 2026-12-10  
-**Status:** Draft for Review  
-**Traceability:** Based on E1 Reverse Engineering (EXECUTIVE-SUMMARY.md)
-
----
-
-## 1. Executive Overview
-
-### 1.1 Target State Vision
-ServiceForge will evolve from a well-architected internal prototype (70/100 health score) to a production-ready Field Service Management platform with:
-- **Security Hardened:** Zero critical CVEs, HTTPS-only, secrets management
-- **Observable:** Real-time monitoring, structured logging, alerting
-- **Resilient:** Database backups, circuit breakers, graceful degradation
-- **Maintainable:** CI/CD pipeline, API documentation, frontend test coverage
-
-### 1.2 Key Improvements Over Current State
-| Area | Current (E1) | Target | Improvement |
-|------|--------------|--------|-------------|
-| **Security** | 5/10 (8 CVEs, no HTTPS) | 9/10 | +80% |
-| **Operations** | 4/10 (no monitoring) | 9/10 | +125% |
-| **Test Coverage** | 60% (no frontend tests) | 85%+ | +42% |
-| **Deployment** | Manual | Automated CI/CD | 100% |
-
-### 1.3 Scope
-**In Scope:** Security fixes, operational readiness, quality improvements  
-**Out of Scope:** New features, authentication (internal-only), multi-tenancy
+**Status:** 🔄 Draft (Awaiting Approval)  
+**Generated:** 2026-12-10  
+**Migration Type:** Full Stack Rewrite (Java 17 → Java 21, Spring Boot 3 → Spring Boot 4, Angular 17 → React 18+)
 
 ---
 
-## 2. Scope & Constraints
+## 1. Executive Summary
 
-### 2.1 Technology Stack (Locked)
-| Layer | Technology | Version | Rationale |
-|-------|------------|---------|-----------|
-| **Backend** | Spring Boot | 3.2.5+ | Current stack, stable |
-| **Language** | Java | 17 | LTS version |
-| **Frontend** | Angular | 17.3.12+ | Security upgrade required |
-| **Database** | PostgreSQL | 15+ | Current stack |
-| **MCP** | Node.js + TypeScript | 18+/5.8+ | Current stack |
-| **Build** | Maven + npm | Latest | Current tooling |
+**Migration Scope:** Complete stack migration with behavioral equivalence validation
 
-### 2.2 Architectural Constraints
-- **Layered Architecture:** Maintain Controller → Service → Repository → Entity pattern
-- **Stateless Backend:** No session state (horizontal scalability)
-- **Internal-Only:** No authentication/authorization required
-- **Monorepo:** Keep backend/frontend/mcp-server in single repository
+**Current Stack (E1 Baseline):**
+- Backend: Java 17 + Spring Boot 3.2.5
+- Frontend: Angular 17.3.0
+- Database: PostgreSQL 15
+- Build: Maven 3.9.6 + npm 10.x
 
-### 2.3 Non-Functional Constraints
-- **Response Time:** P95 < 500ms, P99 < 1000ms (NEEDS-EVIDENCE: baseline required)
-- **Uptime:** 99.5% (43.8 hours downtime/year acceptable for internal system)
-- **Concurrent Users:** Support 50 concurrent dispatchers (NEEDS-EVIDENCE: validate with load tests)
-- **Data Retention:** 2 years active, 5 years archived (NEEDS-EVIDENCE: confirm with business)
+**Target Stack (E2 Goal):**
+- Backend: Java 21 LTS + Spring Boot 4.0.x
+- Frontend: React 18.3+ with TypeScript 5.8+
+- Database: PostgreSQL 16+
+- Build: Maven 3.9.x + Vite 6.x
+
+**Migration Strategy:** Full rewrite with behavioral equivalence testing (0% lift-and-shift)
+
+**Timeline:** 20-24 weeks (5-6 sprints)
+
+**Risk Level:** HIGH (complete frontend rewrite + backend breaking changes)
+
+---
+
+## 2. Technology Stack
+
+### 2.1 Backend Stack
+
+| Component | Current (E1) | Target (E2) | Migration Path |
+|-----------|--------------|-------------|----------------|
+| **Language** | Java 17 | **Java 21 LTS** | Adopt virtual threads, pattern matching, sequenced collections |
+| **Framework** | Spring Boot 3.2.5 | **Spring Boot 4.0.x** | Rewrite controllers, update security config, adopt new observability |
+| **ORM** | Hibernate 6.4.4 | **Hibernate 6.6.x** | Update entity mappings, test lazy loading |
+| **Database Driver** | PostgreSQL JDBC 42.7.3 | **PostgreSQL JDBC 42.7.x** | Minor version update |
+| **Migration Tool** | Flyway 9.22.3 | **Flyway 10.x** | Update migration scripts syntax |
+| **Validation** | Jakarta Bean Validation 3.0 | **Jakarta Bean Validation 3.1** | No changes expected |
+| **Build Tool** | Maven 3.9.6 | **Maven 3.9.x** | No changes |
+
+**Key Java 21 Features to Adopt:**
+- Virtual threads (Project Loom) for improved concurrency
+- Pattern matching for switch expressions
+- Sequenced collections (SequencedMap, SequencedSet)
+- Record patterns for cleaner DTOs
+
+**Key Spring Boot 4 Changes:**
+- New observability model (Micrometer Observation API)
+- Virtual threads support in embedded Tomcat
+- Updated security configuration (SecurityFilterChain changes)
+- New actuator endpoints structure
+
+---
+
+### 2.2 Frontend Stack
+
+| Component | Current (E1) | Target (E2) | Migration Path |
+|-----------|--------------|-------------|----------------|
+| **Framework** | Angular 17.3.0 | **React 18.3+** | Complete rewrite (component-by-component) |
+| **Language** | TypeScript 5.4 | **TypeScript 5.8+** | Update tsconfig, adopt new features |
+| **Build Tool** | Angular CLI + Webpack | **Vite 6.x** | Replace build pipeline, update scripts |
+| **State Management** | RxJS + Services | **Zustand 5.x** | Rewrite state logic (simpler than Redux) |
+| **Routing** | Angular Router | **React Router 7.x** | Rewrite route definitions |
+| **Forms** | Angular Reactive Forms | **React Hook Form 7.x** | Rewrite form validation |
+| **HTTP Client** | Angular HttpClient | **Axios 1.x** | Rewrite API calls |
+| **UI Components** | Angular Material | **Material-UI (MUI) 6.x** | Rewrite component usage |
+| **Testing** | Jasmine + Karma | **Vitest + React Testing Library** | Rewrite all tests |
+
+**React Architecture Decisions:**
+- Functional components with hooks (no class components)
+- TypeScript strict mode enabled
+- Component composition over inheritance
+- Custom hooks for shared logic
+- Context API for global state (auth, theme)
+- Zustand for complex state (reservations, chat)
+
+---
+
+### 2.3 Database Stack
+
+| Component | Current (E1) | Target (E2) | Migration Path |
+|-----------|--------------|-------------|----------------|
+| **Database** | PostgreSQL 15 | **PostgreSQL 16+** | In-place upgrade (schema compatible) |
+| **Connection Pool** | HikariCP 5.0.1 | **HikariCP 6.x** | Update configuration |
+| **Schema Management** | Flyway 9.22.3 | **Flyway 10.x** | Update migration scripts |
+
+**Database Changes:**
+- Schema remains unchanged (backward compatible)
+- Add indexes for performance (if needed after load testing)
+- Enable PostgreSQL 16 features (logical replication, monitoring)
+
+---
+
+### 2.4 Infrastructure Stack
+
+| Component | Current (E1) | Target (E2) | Migration Path |
+|-----------|--------------|-------------|----------------|
+| **Container** | Docker 24.x | **Docker 27.x** | Update Dockerfile, multi-stage builds |
+| **Orchestration** | docker-compose | **docker-compose + Kubernetes (optional)** | Add K8s manifests |
+| **Monitoring** | None | **Prometheus + Grafana** | Add metrics endpoints |
+| **Logging** | Plain text | **JSON structured logs** | Update Logback config |
+| **Secrets** | Environment variables | **AWS Secrets Manager / Vault** | Externalize credentials |
 
 ---
 
 ## 3. Architecture Principles
 
-### 3.1 Layering Principles
-1. **Separation of Concerns:** Controllers handle HTTP, Services handle business logic, Repositories handle data
-2. **Dependency Direction:** Outer layers depend on inner layers (Controller → Service → Repository)
-3. **No Layer Skipping:** Controllers must not call Repositories directly
-4. **DTO Boundaries:** DTOs at API boundary, Entities internal to service layer
+### 3.1 Maintained Principles (from E1)
+✅ **Layered Architecture** - Controller → Service → Repository → Entity  
+✅ **Bounded Contexts** - Scheduling, Inventory, Customer Engagement, Platform  
+✅ **Pessimistic Locking** - Prevent overselling (parts reservation)  
+✅ **Idempotency** - RequestId prevents duplicate reservations  
+✅ **Deterministic Locking** - Alphabetical order prevents deadlocks  
 
-### 3.2 Security Principles
-1. **Defense in Depth:** Multiple security layers (HTTPS, input validation, SQL injection protection)
-2. **Least Privilege:** Database user has minimal required permissions
-3. **Secrets External:** No credentials in code or config files
-4. **Fail Secure:** Errors do not expose sensitive information
-
-### 3.3 Versioning Principles
-1. **API Versioning:** Not required (internal-only, coordinated deployments)
-2. **Database Versioning:** Flyway migrations with rollback scripts
-3. **Semantic Versioning:** Backend/frontend follow semver for releases
+### 3.2 New Principles (E2)
+🆕 **Virtual Threads** - Replace thread pools with virtual threads (Java 21)  
+🆕 **Observability-First** - Metrics, traces, logs from day 1 (Spring Boot 4)  
+🆕 **Component Composition** - React functional components with hooks  
+🆕 **Type Safety** - TypeScript strict mode, no `any` types  
+🆕 **Fast Feedback** - Vite HMR < 100ms, Vitest < 1s  
 
 ---
 
-## 4. Target Containers
+## 4. Build & Development Workflow
 
-### 4.1 Backend Service (Spring Boot API)
-**Name:** serviceforge-backend  
-**Technology:** Java 17, Spring Boot 3.2.5+, PostgreSQL driver  
-**Port:** 8080  
-**Data:** Manages technicians, jobs, parts, reservations, chat_pending_reservations tables
+### 4.1 Backend Build Commands
 
-**Build Commands:**
 ```bash
-cd backend
+# Build
 mvn clean package -DskipTests
-# Output: target/serviceforge-backend-1.0.0.jar
+
+# Run tests
+mvn test
+
+# Run integration tests
+mvn verify
+
+# Run with virtual threads
+java -jar target/serviceforge-backend-2.0.0.jar --spring.threads.virtual.enabled=true
+
+# Run with observability
+java -jar target/serviceforge-backend-2.0.0.jar --management.tracing.enabled=true
 ```
 
-**Test Commands:**
+**Lint/Format:**
 ```bash
-cd backend
-mvn test                           # Unit tests only
-mvn verify -Dtest.postgres=true    # Integration tests with PostgreSQL
-mvn verify -Pcoverage              # Generate JaCoCo coverage report
-# Coverage report: target/site/jacoco/index.html
-```
+# Checkstyle (code style)
+mvn checkstyle:check
 
-**Lint Commands:**
-```bash
-cd backend
-mvn checkstyle:check               # Code style validation
-mvn spotbugs:check                 # Static analysis
-```
+# SpotBugs (static analysis)
+mvn spotbugs:check
 
-**Health Check:** `GET /actuator/health` (Spring Boot Actuator)
+# Format code
+mvn spotless:apply
+```
 
 ---
 
-### 4.2 Frontend Service (Angular SPA)
-**Name:** serviceforge-frontend  
-**Technology:** Angular 17.3.12+, TypeScript 5.4+  
-**Port:** 4200 (dev), 80/443 (prod via nginx)  
-**Data:** None (stateless UI)
+### 4.2 Frontend Build Commands (React + Vite)
 
-**Build Commands:**
 ```bash
-cd frontend
-npm ci                             # Clean install dependencies
-npm run build                      # Development build
-npm run build:prod                 # Production build (AOT, minified)
-# Output: dist/serviceforge-frontend/
+# Install dependencies
+npm install
+
+# Development server (HMR)
+npm run dev
+# → Vite dev server on http://localhost:5173
+
+# Build for production
+npm run build
+# → Output: dist/
+
+# Preview production build
+npm run preview
+
+# Type checking
+npm run type-check
+# → tsc --noEmit
+
+# Lint
+npm run lint
+# → eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0
+
+# Format
+npm run format
+# → prettier --write "src/**/*.{ts,tsx,css}"
+
+# Test
+npm run test
+# → vitest
+
+# Test coverage
+npm run test:coverage
+# → vitest --coverage
 ```
 
-**Test Commands:**
-```bash
-cd frontend
-npm test                           # Jasmine/Karma unit tests
-npm run test:coverage              # Generate coverage report
-# Coverage report: coverage/index.html
-npm run e2e                        # Playwright E2E tests (NEEDS-IMPLEMENTATION)
-```
+**Vite Configuration:**
+```typescript
+// vite.config.ts
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
 
-**Lint Commands:**
-```bash
-cd frontend
-npm run lint                       # ESLint + Angular linting
-npm run lint:fix                   # Auto-fix linting issues
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': 'http://localhost:8080'
+    }
+  },
+  build: {
+    outDir: 'dist',
+    sourcemap: true
+  }
+})
 ```
-
-**Health Check:** Serve static files (no backend dependency)
 
 ---
 
-### 4.3 MCP Server (AI Integration)
-**Name:** serviceforge-mcp  
-**Technology:** Node.js 18+, TypeScript 5.8+, MCP SDK 1.12.1  
-**Port:** stdio (no network port)  
-**Data:** None (proxies to backend API)
+### 4.3 Database Commands
 
-**Build Commands:**
 ```bash
-cd mcp-server
-npm ci                             # Clean install dependencies
-npm run build                      # Compile TypeScript to JavaScript
-# Output: dist/index.js
-```
+# Start PostgreSQL 16
+docker run -d -p 5432:5432 \
+  -e POSTGRES_DB=serviceforge \
+  -e POSTGRES_USER=serviceforge \
+  -e POSTGRES_PASSWORD=<from-secrets-manager> \
+  postgres:16-alpine
 
-**Test Commands:**
-```bash
-cd mcp-server
-npm test                           # Node.js test runner
-npm run test:integration           # Integration tests with backend (NEEDS-IMPLEMENTATION)
-```
+# Run migrations
+mvn flyway:migrate
 
-**Lint Commands:**
-```bash
-cd mcp-server
-npm run lint                       # ESLint + TypeScript linting
-npm run lint:fix                   # Auto-fix linting issues
+# Rollback migration
+mvn flyway:undo
 ```
-
-**Health Check:** MCP client connection test
 
 ---
 
-### 4.4 Database (PostgreSQL)
-**Name:** serviceforge-db  
-**Technology:** PostgreSQL 15+  
-**Port:** 5432  
-**Data:** All persistent data (5 tables, ~1GB estimated after 1 year)
+## 5. Security Architecture
 
-**Backup Commands:**
-```bash
-# Daily full backup
-pg_dump -h localhost -U serviceforge_user -d serviceforge -F c -f backup_$(date +%Y%m%d).dump
+### 5.1 E1 Security Findings (8 Issues)
 
-# Continuous WAL archiving (NEEDS-CONFIGURATION)
-# archive_mode = on
-# archive_command = 'cp %p /backup/wal/%f'
-```
-
-**Restore Commands:**
-```bash
-# Restore from full backup
-pg_restore -h localhost -U serviceforge_user -d serviceforge -c backup_20261210.dump
-
-# Point-in-time recovery (NEEDS-CONFIGURATION)
-```
-
-**Health Check:** `SELECT 1` query via JDBC
+| # | Finding | Severity | E2 Mitigation |
+|---|---------|----------|---------------|
+| **1** | 8 Angular CVEs (4 high, 4 moderate) | HIGH | ✅ **RESOLVED** - React 18.3+ has no known CVEs |
+| **2** | No HTTPS | HIGH | ✅ **ADD** - TLS/SSL termination at load balancer |
+| **3** | Hardcoded credentials (docker-compose.yml) | HIGH | ✅ **FIX** - AWS Secrets Manager integration |
+| **4** | No authentication | MEDIUM | ✅ **ADD** - OAuth2/OIDC (optional, if multi-tenant) |
+| **5** | No authorization | MEDIUM | ✅ **ADD** - RBAC with Spring Security |
+| **6** | No rate limiting | MEDIUM | ✅ **ADD** - Bucket4j rate limiter |
+| **7** | No monitoring | MEDIUM | ✅ **ADD** - Prometheus + Grafana |
+| **8** | Spring Boot 3.2.5 age (8 months) | MEDIUM | ✅ **UPGRADE** - Spring Boot 4.0.x (latest) |
 
 ---
 
-## 5. Cross-Cutting Concerns
+### 5.2 Target Security Controls
 
-### 5.1 Authentication & Authorization
-**Status:** Not implemented (internal-only deployment)  
-**Identity:** Fixed "dispatcher" user for all operations  
-**Risk Mitigation:** Network-level access control (VPN/firewall)
-
-**Future Enhancement (if multi-tenant needed):**
-- OAuth2/OIDC with Spring Security
-- Role-based access control (DISPATCHER, ADMIN, TECHNICIAN)
+**Authentication (Optional - Internal-Only by Default):**
+- OAuth2/OIDC integration (Keycloak, Auth0, Okta)
 - JWT token validation
+- Session management (stateless)
+
+**Authorization:**
+- Role-based access control (RBAC)
+- Roles: DISPATCHER, TECHNICIAN, ADMIN
+- Method-level security (@PreAuthorize)
+
+**Data Protection:**
+- HTTPS/TLS 1.3 (load balancer termination)
+- Database credentials from AWS Secrets Manager
+- API keys from environment variables (never hardcoded)
+- PostgreSQL encryption at rest (AWS RDS)
+
+**Input Validation:**
+- Jakarta Bean Validation 3.1 (backend)
+- Zod schema validation (frontend)
+- SQL injection protection (JPA parameterized queries)
+- XSS protection (React auto-escaping)
+
+**Rate Limiting:**
+- Bucket4j rate limiter (100 requests/minute per IP)
+- Separate limits for chat endpoints (10 requests/minute)
+
+**Monitoring & Alerting:**
+- Prometheus metrics (request rate, error rate, latency)
+- Grafana dashboards (system health, business metrics)
+- PagerDuty alerts (5xx errors > 1%, latency > 1s)
 
 ---
 
-### 5.2 Logging
-**Current:** Plain text logs via Logback (Spring Boot default)  
-**Target:** Structured JSON logging with correlation IDs
+## 6. Data Architecture
 
-**Implementation:**
+### 6.1 Entity Model (Unchanged from E1)
+
+**Entities:**
+1. **Technician** (id, name, region)
+2. **Job** (id, technician_id, customer_name, start_time, end_time, status)
+3. **Part** (id, name, on_hand_quantity)
+4. **Reservation** (id, job_id, part_id, quantity, user_id, request_id, created_at, status)
+5. **ChatPendingReservation** (request_id, job_id, sku, quantity, status, expires_at, result_json, created_at)
+
+**Relationships:**
+- Job.technician_id → Technician.id (foreign key)
+- Reservation.job_id → Job.id (foreign key)
+- Reservation.part_id → Part.id (foreign key)
+
+**Constraints:**
+- CHECK (start_time < end_time) on Job
+- CHECK (quantity >= 1) on Reservation
+- UNIQUE (request_id) on Reservation
+
+---
+
+### 6.2 Database Schema Changes
+
+**No schema changes required** - PostgreSQL 15 → 16 is backward compatible
+
+**Optional Performance Improvements:**
+```sql
+-- Add index for availability queries (if needed after load testing)
+CREATE INDEX idx_jobs_technician_time ON jobs(technician_id, start_time, end_time);
+
+-- Add index for reservation lookups
+CREATE INDEX idx_reservations_job_id ON reservations(job_id);
+
+-- Add index for chat proposals
+CREATE INDEX idx_chat_proposals_expires_at ON chat_pending_reservations(expires_at) WHERE status = 'PENDING';
+```
+
+---
+
+## 7. API Architecture
+
+### 7.1 REST API (Unchanged Endpoints)
+
+**All 11 endpoints remain unchanged** (backward compatible)
+
+| Endpoint | Method | Feature | Status |
+|----------|--------|---------|--------|
+| `/api/technicians` | GET | Feature 1 | ✅ Rewrite controller |
+| `/api/technicians/{id}/jobs` | GET | Feature 1 | ✅ Rewrite controller |
+| `/api/technicians/availability` | GET | Feature 1 | ✅ Rewrite controller |
+| `/api/technicians/{id}/jobs` | POST | Feature 1 | ✅ Rewrite controller |
+| `/api/jobs/{jobId}/reservations` | GET | Feature 2 | ✅ Rewrite controller |
+| `/api/jobs/{jobId}/parts/{partId}/availability` | GET | Feature 2 | ✅ Rewrite controller |
+| `/api/jobs/{jobId}/reservations` | POST | Feature 2 | ✅ Rewrite controller |
+| `/api/jobs/{jobId}/reservations/batch` | POST | Feature 2 | ✅ Rewrite controller |
+| `/api/chat/turn` | POST | Feature 3 | ✅ Rewrite controller |
+| `/api/chat/proposals/confirm` | POST | Feature 3 | ✅ Rewrite controller |
+| `/api/chat/proposals/cancel` | POST | Feature 3 | ✅ Rewrite controller |
+
+**API Versioning:** Add `/api/v1/` prefix (future-proof)
+
+---
+
+### 7.2 Spring Boot 4 Controller Changes
+
+**Old (Spring Boot 3):**
+```java
+@RestController
+@RequestMapping("/api/technicians")
+public class TechnicianController {
+    @GetMapping
+    public List<TechnicianDto> list() { ... }
+}
+```
+
+**New (Spring Boot 4):**
+```java
+@RestController
+@RequestMapping("/api/v1/technicians")
+@Observed(name = "technician.controller") // New observability
+public class TechnicianController {
+    @GetMapping
+    @RateLimiter(name = "default") // New rate limiting
+    public List<TechnicianDto> list() { ... }
+}
+```
+
+---
+
+## 8. Observability Architecture
+
+### 8.1 Metrics (Prometheus)
+
+**Spring Boot Actuator Endpoints:**
+- `/actuator/health` - Health check
+- `/actuator/metrics` - Prometheus metrics
+- `/actuator/info` - Application info
+
+**Custom Metrics:**
+- `serviceforge_reservations_total` - Total reservations created
+- `serviceforge_reservations_failed` - Failed reservations (insufficient stock)
+- `serviceforge_chat_turns_total` - Total chat turns
+- `serviceforge_jobs_booked_total` - Total jobs booked
+
+**JVM Metrics (Java 21):**
+- Virtual thread count
+- Heap usage
+- GC pauses
+
+---
+
+### 8.2 Tracing (Micrometer)
+
+**Distributed Tracing:**
+- Trace ID propagation (HTTP headers)
+- Span creation for each service method
+- Integration with Zipkin/Jaeger (optional)
+
+**Example Trace:**
+```
+POST /api/jobs/1/reservations
+  ├─ ReservationController.reserve()
+  ├─ PartsReservationService.reserve()
+  │  ├─ PartRepository.findById() [DB query]
+  │  ├─ ReservationCritic.approve() [business rule]
+  │  └─ ReservationRepository.save() [DB insert]
+  └─ Response 201 Created
+```
+
+---
+
+### 8.3 Logging (Structured JSON)
+
+**Logback Configuration:**
 ```xml
-<!-- logback-spring.xml -->
 <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
   <encoder class="net.logstash.logback.encoder.LogstashEncoder">
-    <includeMdcKeyName>correlationId</includeMdcKeyName>
-    <includeMdcKeyName>userId</includeMdcKeyName>
+    <includeMdc>true</includeMdc>
+    <includeContext>false</includeContext>
   </encoder>
 </appender>
 ```
 
-**Log Levels:**
-- **ERROR:** Application errors, exceptions
-- **WARN:** Business rule violations, degraded performance
-- **INFO:** Request/response, state changes
-- **DEBUG:** Detailed troubleshooting (disabled in production)
-
-**Retention:** 30 days (NEEDS-EVIDENCE: confirm with compliance)
-
----
-
-### 5.3 Monitoring & Observability
-**Target Stack:** Prometheus (metrics) + Grafana (dashboards) + Loki (logs)
-
-**Metrics to Collect:**
-- **Application:** Request rate, error rate, response time (P50/P95/P99)
-- **JVM:** Heap usage, GC pauses, thread count
-- **Database:** Connection pool usage, query execution time
-- **Business:** Jobs booked/hour, parts reserved/hour, chat turns/hour
-
-**Dashboards:**
-1. **System Health:** Uptime, error rate, response time
-2. **Business Metrics:** Jobs, reservations, chat usage
-3. **Infrastructure:** CPU, memory, disk, network
-
-**Alerting Rules:**
-- Error rate > 5% for 5 minutes → PagerDuty alert
-- P95 response time > 1000ms for 5 minutes → Slack alert
-- Database connection pool > 80% for 5 minutes → Slack alert
+**Log Fields:**
+- `timestamp` - ISO 8601
+- `level` - INFO, WARN, ERROR
+- `logger` - Class name
+- `message` - Log message
+- `trace_id` - Distributed trace ID
+- `span_id` - Span ID
+- `user_id` - User identity (if authenticated)
 
 ---
 
-### 5.4 Security Fixes (from E1 Findings)
+## 9. Component Mapping (Angular → React)
 
-#### 5.4.1 Angular CVE Remediation (P0)
-**Finding:** 8 CVEs (4 high, 4 moderate) in Angular 17.3.0  
-**Fix:** Upgrade to Angular 17.3.12+  
-**Command:** `cd frontend && npm update @angular/core @angular/common`  
-**Verification:** `npm audit` shows 0 vulnerabilities  
-**Effort:** 1 hour  
-**ADR:** ADR-001-angular-upgrade
+### 9.1 Feature 1: Technician Availability
 
-#### 5.4.2 HTTPS Enforcement (P0)
-**Finding:** HTTP-only communication (no TLS/SSL)  
-**Fix:** Add nginx reverse proxy with Let's Encrypt certificate  
-**Configuration:**
-```nginx
-server {
-  listen 443 ssl http2;
-  ssl_certificate /etc/letsencrypt/live/serviceforge.internal/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/serviceforge.internal/privkey.pem;
-  location / {
-    proxy_pass http://localhost:8080;
+| Legacy (Angular) | Target (React) | Migration Notes |
+|------------------|----------------|-----------------|
+| `TechnicianCalendarComponent` | `TechnicianCalendar.tsx` | Rewrite with React hooks, use MUI DatePicker |
+| `TechnicianService` | `useTechnicians()` hook | Custom hook with Axios, React Query for caching |
+| `technician.service.ts` | `api/technicians.ts` | Axios client, TypeScript interfaces |
+| `technician-calendar.component.html` | JSX in `TechnicianCalendar.tsx` | Replace Angular templates with JSX |
+| `technician-calendar.component.css` | `TechnicianCalendar.module.css` | CSS Modules for scoped styles |
+
+**State Management:**
+- Angular: RxJS BehaviorSubject
+- React: Zustand store + React Query
+
+**Example React Component:**
+```tsx
+// TechnicianCalendar.tsx
+import { useTechnicians } from '@/hooks/useTechnicians'
+import { DatePicker } from '@mui/x-date-pickers'
+
+export function TechnicianCalendar() {
+  const { technicians, isLoading } = useTechnicians()
+  const [selectedDate, setSelectedDate] = useState(new Date())
+  
+  if (isLoading) return <CircularProgress />
+  
+  return (
+    <Box>
+      <DatePicker value={selectedDate} onChange={setSelectedDate} />
+      <TechnicianList technicians={technicians} />
+    </Box>
+  )
+}
+```
+
+---
+
+### 9.2 Feature 2: Parts Reservation
+
+| Legacy (Angular) | Target (React) | Migration Notes |
+|------------------|----------------|-----------------|
+| N/A (MCP only) | `PartsReservation.tsx` | **NEW** - Build React UI for MCP feature |
+| N/A | `useReservations()` hook | Custom hook with Axios |
+| N/A | `api/reservations.ts` | Axios client |
+
+**New React UI:**
+- Part search with autocomplete (MUI Autocomplete)
+- Quantity input with validation (React Hook Form)
+- Reservation confirmation dialog (MUI Dialog)
+- Real-time stock updates (React Query polling)
+
+---
+
+### 9.3 Feature 3: Chat Interface
+
+| Legacy (Angular) | Target (React) | Migration Notes |
+|------------------|----------------|-----------------|
+| `ChatComponent` | `Chat.tsx` | Rewrite with React hooks, use MUI TextField |
+| `ChatService` | `useChat()` hook | Custom hook with Axios, Zustand for messages |
+| `chat.component.html` | JSX in `Chat.tsx` | Replace Angular templates with JSX |
+| `chat.component.css` | `Chat.module.css` | CSS Modules |
+
+**State Management:**
+- Angular: RxJS BehaviorSubject for messages
+- React: Zustand store for messages + proposals
+
+**Example React Component:**
+```tsx
+// Chat.tsx
+import { useChat } from '@/hooks/useChat'
+import { TextField, Button, Box } from '@mui/material'
+
+export function Chat() {
+  const { messages, sendMessage, isLoading } = useChat()
+  const [input, setInput] = useState('')
+  
+  const handleSend = () => {
+    sendMessage(input)
+    setInput('')
   }
+  
+  return (
+    <Box>
+      <MessageList messages={messages} />
+      <TextField 
+        value={input} 
+        onChange={(e) => setInput(e.target.value)}
+        disabled={isLoading}
+      />
+      <Button onClick={handleSend} disabled={isLoading}>
+        Send
+      </Button>
+    </Box>
+  )
 }
 ```
-**Effort:** 2-4 hours  
-**ADR:** ADR-002-https-enforcement
-
-#### 5.4.3 Secrets Management (P0)
-**Finding:** Database credentials hardcoded in docker-compose.yml  
-**Fix:** Use environment variables + AWS Secrets Manager (or HashiCorp Vault)  
-**Implementation:**
-```yaml
-# docker-compose.yml
-environment:
-  SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}  # From secrets manager
-```
-**Effort:** 2-4 hours  
-**ADR:** ADR-003-secrets-management
-
-#### 5.4.4 Security Headers (P1)
-**Finding:** Missing security headers (HSTS, CSP, X-Frame-Options)  
-**Fix:** Add Spring Security filter  
-**Implementation:**
-```java
-@Bean
-SecurityFilterChain securityFilterChain(HttpSecurity http) {
-  http.headers()
-    .contentSecurityPolicy("default-src 'self'")
-    .and().frameOptions().deny()
-    .and().httpStrictTransportSecurity().maxAgeInSeconds(31536000);
-  return http.build();
-}
-```
-**Effort:** 1-2 hours  
-**ADR:** ADR-004-security-headers
 
 ---
 
-### 5.5 Error Handling
-**Current:** Global exception handler with ApiError DTO (✅ Good)  
-**Target:** Add circuit breaker for external dependencies
+### 9.4 Shared Components
 
-**Circuit Breaker (Resilience4j):**
-```java
-@CircuitBreaker(name = "openai", fallbackMethod = "fallbackChatResponse")
-public String callOpenAI(String prompt) {
-  // OpenAI API call
-}
-
-public String fallbackChatResponse(String prompt, Exception e) {
-  return "Chat service temporarily unavailable. Please try again.";
-}
-```
-**Effort:** 2-4 hours  
-**ADR:** ADR-005-circuit-breaker
+| Legacy (Angular) | Target (React) | Migration Notes |
+|------------------|----------------|-----------------|
+| `AppComponent` | `App.tsx` | Root component, React Router setup |
+| `HeaderComponent` | `Header.tsx` | Navigation bar with MUI AppBar |
+| `ErrorComponent` | `ErrorBoundary.tsx` | React error boundary |
+| `LoadingComponent` | `Loading.tsx` | MUI CircularProgress |
 
 ---
 
-## 6. NFR Budgets
+## 10. Testing Strategy
 
-### 6.1 Performance Budgets
-| Metric | Target | Current | Evidence |
-|--------|--------|---------|----------|
-| **API Response Time (P95)** | < 500ms | NEEDS-EVIDENCE | No load tests |
-| **API Response Time (P99)** | < 1000ms | NEEDS-EVIDENCE | No load tests |
-| **Database Query Time (P95)** | < 100ms | NEEDS-EVIDENCE | No profiling |
-| **Frontend Page Load** | < 2s | NEEDS-EVIDENCE | No Lighthouse audit |
+### 10.1 Backend Testing (Java 21 + Spring Boot 4)
 
-**Validation:** Load test with JMeter (50 concurrent users, 1000 requests)
+**Unit Tests (JUnit 5 + Mockito):**
+- Service layer tests (85% coverage maintained)
+- Repository tests (in-memory H2)
+- Business rule tests (ReservationCritic)
 
----
+**Integration Tests (Spring Boot Test):**
+- Controller tests (@WebMvcTest)
+- Full stack tests (@SpringBootTest)
+- Database tests (Testcontainers PostgreSQL 16)
 
-### 6.2 Scalability Budgets
-| Metric | Target | Current | Evidence |
-|--------|--------|---------|----------|
-| **Concurrent Users** | 50 | NEEDS-EVIDENCE | No load tests |
-| **Requests per Second** | 100 | NEEDS-EVIDENCE | No load tests |
-| **Database Connections** | 20 | 10 (HikariCP default) | application.properties |
-| **JVM Heap Size** | 2GB | Default (25% RAM) | No explicit config |
-
-**Validation:** Load test with Gatling (ramp up to 100 RPS)
+**Equivalence Tests:**
+- Compare E1 vs E2 API responses (JSON diff)
+- Compare E1 vs E2 database state (SQL queries)
 
 ---
 
-### 6.3 Reliability Budgets
-| Metric | Target | Current | Evidence |
-|--------|--------|---------|----------|
-| **Uptime** | 99.5% | NEEDS-EVIDENCE | No monitoring |
-| **Error Rate** | < 1% | NEEDS-EVIDENCE | No monitoring |
-| **MTTR** | < 1 hour | NEEDS-EVIDENCE | No incident tracking |
-| **Backup RPO** | 1 hour | NEEDS-EVIDENCE | No backups configured |
-| **Backup RTO** | 4 hours | NEEDS-EVIDENCE | No restore tested |
+### 10.2 Frontend Testing (React + Vitest)
 
-**Validation:** Prometheus alerting + incident response runbook
+**Unit Tests (Vitest + React Testing Library):**
+- Component tests (user interactions)
+- Hook tests (custom hooks)
+- Utility tests (formatters, validators)
 
----
+**Integration Tests:**
+- API integration tests (MSW mock server)
+- Form submission tests
+- Navigation tests (React Router)
 
-### 6.4 Security Budgets
-| Metric | Target | Current | Evidence |
-|--------|--------|---------|----------|
-| **CVE Count** | 0 critical, 0 high | 8 (4 high, 4 moderate) | npm audit (E1) |
-| **OWASP Top 10 Compliance** | 80%+ | 30% | E1 compliance map |
-| **CWE Top 25 Compliance** | 90%+ | 70% | E1 compliance map |
-| **Secrets in Code** | 0 | 0 | Gitleaks scan (E1) |
+**Equivalence Tests:**
+- Compare E1 Angular vs E2 React screenshots (Percy, Chromatic)
+- Compare E1 vs E2 user flows (Playwright)
 
-**Validation:** Weekly dependency scans + quarterly penetration test
+**Target Coverage:** 80% (match E1 backend coverage)
 
 ---
 
-## 7. Compliance & Data
+### 10.3 E2E Testing (Playwright)
 
-### 7.1 Applicable Compliance Frameworks
-**GDPR:** ❌ Not applicable (no EU personal data)  
-**HIPAA:** ❌ Not applicable (no health data)  
-**PCI-DSS:** ❌ Not applicable (no payment data)  
-**OWASP Top 10:** ✅ Applicable (web application security)  
-**CWE Top 25:** ✅ Applicable (software security)
+**Critical User Flows:**
+1. Book a job for a technician
+2. Reserve parts for a job
+3. Chat with AI agent to reserve parts
+4. Confirm/cancel chat proposal
 
-**Rationale:** Internal-only system with minimal PII (customer/technician names only)
-
----
-
-### 7.2 Data Classification
-| Data Type | Classification | Encryption at Rest | Encryption in Transit | Retention |
-|-----------|----------------|--------------------|-----------------------|-----------|
-| **Customer Names** | Internal | NEEDS-EVIDENCE | ✅ HTTPS (target) | 2 years |
-| **Technician Names** | Internal | NEEDS-EVIDENCE | ✅ HTTPS (target) | 2 years |
-| **Job Details** | Internal | NEEDS-EVIDENCE | ✅ HTTPS (target) | 2 years |
-| **Part Inventory** | Internal | NEEDS-EVIDENCE | ✅ HTTPS (target) | 2 years |
-| **Chat History** | Internal | NEEDS-EVIDENCE | ✅ HTTPS (target) | 90 days |
-
-**Note:** No sensitive PII (SSN, DOB, payment info) stored
+**Equivalence Validation:**
+- Run same test suite against E1 (Angular) and E2 (React)
+- Assert identical outcomes (database state, API responses)
 
 ---
 
-### 7.3 Data Residency
-**Current:** Single PostgreSQL instance (location: NEEDS-EVIDENCE)  
-**Target:** US-based data center (confirm with legal/compliance)  
-**Backup Location:** Same region as primary database
+## 11. Migration Risks & Mitigations
+
+| Risk | Impact | Probability | Mitigation |
+|------|--------|-------------|------------|
+| **Frontend rewrite breaks behavior** | HIGH | MEDIUM | Equivalence testing, parallel run |
+| **Spring Boot 4 breaking changes** | HIGH | MEDIUM | Thorough testing, rollback plan |
+| **Java 21 virtual threads issues** | MEDIUM | LOW | Load testing, fallback to platform threads |
+| **React state management complexity** | MEDIUM | MEDIUM | Use Zustand (simpler than Redux) |
+| **Timeline overrun (20-24 weeks)** | HIGH | HIGH | Agile sprints, MVP-first approach |
+| **Team learning curve (React)** | MEDIUM | HIGH | Training, pair programming, code reviews |
+| **PostgreSQL 16 upgrade issues** | LOW | LOW | Test in staging, backup/restore plan |
 
 ---
 
-### 7.4 Audit Requirements
-**Access Logs:** Not required (internal-only, trusted users)  
-**Change Logs:** Database audit trail for reservations (NEEDS-IMPLEMENTATION)  
-**Compliance Audits:** Annual security review (NEEDS-EVIDENCE: schedule)
+## 12. Success Criteria
+
+### 12.1 Functional Equivalence
+✅ All 11 API endpoints return identical responses (JSON diff)  
+✅ All 3 features work identically (E2E tests pass)  
+✅ All business rules preserved (pessimistic locking, idempotency, travel buffer)  
+✅ Database state identical after same operations  
+
+### 12.2 Performance
+✅ P95 response time ≤ E1 baseline (or better with virtual threads)  
+✅ Throughput ≥ E1 baseline  
+✅ Frontend load time ≤ E1 baseline (Vite should be faster)  
+
+### 12.3 Quality
+✅ Backend test coverage ≥ 85% (maintain E1 level)  
+✅ Frontend test coverage ≥ 80% (improve from E1's 0%)  
+✅ Zero high/critical CVEs (React 18.3+ has none)  
+✅ SonarQube quality gate passed  
+
+### 12.4 Operational
+✅ Monitoring dashboards operational (Prometheus + Grafana)  
+✅ Structured logging enabled (JSON format)  
+✅ CI/CD pipeline automated (GitHub Actions)  
+✅ Secrets externalized (AWS Secrets Manager)  
 
 ---
 
-## 8. ADR References
+## 13. Open Questions & Assumptions
 
-| ADR | Title | Status | Traceability |
-|-----|-------|--------|--------------|
-| ADR-001 | Angular CVE Upgrade | Draft | E1 Security Findings |
-| ADR-002 | HTTPS Enforcement | Draft | E1 Security Findings |
-| ADR-003 | Secrets Management | Draft | E1 Security Findings |
-| ADR-004 | Security Headers | Draft | E1 OWASP Compliance |
-| ADR-005 | Circuit Breaker Pattern | Draft | E1 Reliability Gaps |
-| ADR-006 | Monitoring Stack Selection | Draft | E1 Operations Gaps |
-| ADR-007 | CI/CD Pipeline Design | Draft | E1 Operations Gaps |
-| ADR-008 | Database Backup Strategy | Draft | E1 Reliability Gaps |
+### Assumptions
+1. ✅ **Internal-only deployment** - No authentication required (can add later)
+2. ✅ **Single-tenant** - No multi-tenancy support needed
+3. ✅ **PostgreSQL 16 compatible** - Schema unchanged
+4. ✅ **Team has React experience** - Or willing to learn
+5. ✅ **20-24 week timeline acceptable** - Business can wait
 
-**Full ADRs:** See `docs/adr-log.md`
+### Open Questions
+1. ❓ **Authentication strategy** - OAuth2/OIDC or stay internal-only?
+2. ❓ **Deployment model** - Docker Compose or Kubernetes?
+3. ❓ **Monitoring backend** - Prometheus or AWS CloudWatch?
+4. ❓ **Secrets management** - AWS Secrets Manager or HashiCorp Vault?
+5. ❓ **React state library** - Zustand, Redux, or Context API only?
 
----
-
-## 9. Traceability Matrix
-
-### 9.1 Legacy → Target Mapping
-
-| Legacy Component (E1) | Target Component | Change Type | Rationale |
-|-----------------------|------------------|-------------|-----------|
-| **Backend (Spring Boot 3.2.5)** | Backend (Spring Boot 3.2.5+) | Upgrade | Security patches |
-| **Frontend (Angular 17.3.0)** | Frontend (Angular 17.3.12+) | Upgrade | Fix 8 CVEs |
-| **PostgreSQL (Docker)** | PostgreSQL (Managed Service) | Migration | Production readiness |
-| **No Monitoring** | Prometheus + Grafana | Addition | Observability |
-| **No CI/CD** | GitHub Actions | Addition | Automation |
-| **HTTP Only** | HTTPS (nginx + Let's Encrypt) | Addition | Security |
-| **Hardcoded Secrets** | AWS Secrets Manager | Migration | Security |
-| **Plain Text Logs** | JSON Logs (Logstash) | Enhancement | Structured logging |
-| **No Backups** | pg_dump + WAL archiving | Addition | Disaster recovery |
-
-### 9.2 Feature Continuity
-
-| Feature (E1) | Status | Target State | Notes |
-|--------------|--------|--------------|-------|
-| **Feature 1: Technician Availability** | ✅ Complete | Maintain | No changes |
-| **Feature 2: Parts Reservation** | ✅ Complete | Maintain | No changes |
-| **Feature 3: Chat Interface** | ✅ Active | Maintain | Add circuit breaker |
-
-**Guarantee:** All existing features remain functional after modernization
+**NEEDS-EVIDENCE:** Performance baseline (no load tests in E1)
 
 ---
 
-## Approval
+## 14. Next Steps
 
-**Prepared by:** Design Agent  
-**Review Required:** Human approval before implementation  
-**Next Steps:** Review ADRs, approve implementation plan, begin Phase 1 (P0 security fixes)
+1. ✅ **Review & Approve** this target architecture
+2. ✅ **Review ADR Log** (ADR-STACK-001 to ADR-STACK-004)
+3. ✅ **Review C4 Diagrams** (target state)
+4. ✅ **Create Implementation Plan** (20-24 week sprint plan)
+5. ✅ **Set up development environment** (Java 21, React, Vite)
+6. ✅ **Begin Sprint 1** (Backend migration - Java 21 + Spring Boot 4)
 
 ---
 
-**Document Status:** Draft for Review  
-**Last Updated:** 2026-12-10  
-**Version:** 1.0
+**Document Owner:** Architecture Team  
+**Approval Required:** Tech Lead, Product Owner  
+**Traceability:** E1 baseline in `docs/reverse-engineering/EXECUTIVE-SUMMARY.md`
