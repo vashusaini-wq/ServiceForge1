@@ -1,0 +1,17 @@
+﻿# PostgreSQL concurrency run on current working tree
+Date: 2026-12-09T18:08:08
+Base commit: 0f91058
+Working tree changes:
+ M backend/src/main/java/com/serviceforge/dto/BatchReservationRequest.java
+ M backend/src/test/java/com/serviceforge/controller/PartsReservationApiTest.java
+ M backend/src/test/java/com/serviceforge/service/PartsReservationServiceUnitTest.java
+ M backend/src/test/java/com/serviceforge/service/PostgresReservationConcurrencyTest.java
+ M mcp-server/package-lock.json
+?? docs/reviews/feature-2-final-review.md
+?? docs/reviews/feature-2-secrets-scan.txt
+?? pipeline/decisions/feature-2-decisions.md
+
+Command: mvn -Dtest=PostgresReservationConcurrencyTest -Dserviceforge.postgres.integration=true test
+Profile: postgres-concurrency; database serviceforge_feature2_review_test; PostgreSQL 18.0
+Result: Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, BUILD SUCCESS, exit 0
+Tests: concurrentDistinctRequestsCannotReserveTheSameLastUnitOnPostgres, concurrentBatchRequestsCannotReserveTheSameLastUnitOnPostgres (100 iterations each)
