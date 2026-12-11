@@ -1,0 +1,23 @@
+{
+  "servers": {
+    "serviceforge-dispatch": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}\\mcp-server\\dist\\index.js"],
+      "env": {
+        "SERVICEFORGE_BASE_URL": "http://localhost:8080"
+      }
+    },
+    "jira": {
+      "type": "http",
+      "url": "https://mcp.atlassian.com/v2/mcp"
+    },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "X-MCP-Toolsets": "pull_requests,issues"
+      }
+    }
+  }
+}

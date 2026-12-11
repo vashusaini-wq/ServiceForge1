@@ -1,0 +1,155 @@
+{
+  "format_version": 1,
+  "feature": "Feature 2 - Parts Reservation",
+  "repository": "vashusaini-wq/ServiceForge1",
+  "branch": "Feature/ba-decision",
+  "pr_number": 3,
+  "generated_date": "2026-12-09",
+  "state": "pr_ready",
+  "stages": [
+    {
+      "id": "0-memory-read",
+      "status": "completed",
+      "evidence": [
+        "pipeline/features/requirements.md",
+        "pipeline/decisions/feature-1-decisions.md",
+        "pipeline/decisions/postgresql-persistence.md",
+        "pipeline/rules/no-overlap-booking.md",
+        "pipeline/build-journal.md"
+      ],
+      "findings": [
+        "Feature 2 must preserve Feature 1's 45-minute half-open booking rule without reimplementing it.",
+        "PostgreSQL/JPA and Flyway are the approved persistence approach.",
+        "Mixed part lines must be independent: fully stocked lines reserve in full; short lines reserve none."
+      ]
+    },
+    {
+      "id": "1-requirements",
+      "status": "completed",
+      "artifact": "pipeline/features/requirements.md",
+      "notes": [
+        "BA-generated and human-reviewed/annotated requirements artifact exists.",
+        "8 acceptance criteria align with Jira EPMINBLJMP-9244."
+      ]
+    },
+    {
+      "id": "2-design",
+      "status": "approved",
+      "artifact": "pipeline/designs/feature-2-parts-reservation.md",
+      "approval_date": "2026-12-09",
+      "approved_decisions": [
+        "Job-scoped availability and batch reservation with independent per-line outcomes.",
+        "HTTP 400 for invalid input, 404 for missing resource, 409 for single-line shortage, 503 for infrastructure failure.",
+        "Fixed internal dispatcher identity; clients do not supply userId.",
+        "Request ID idempotency: same payload returns original reservation; mismatch rejected.",
+        "One transaction per batch; infrastructure failure rolls back while short lines remain independent."
+      ]
+    },
+    {
+      "id": "design-approval",
+      "status": "completed",
+      "approval_date": "2026-12-09"
+    },
+    {
+      "id": "3-build",
+      "status": "completed",
+      "artifacts": [
+        "backend/src/main/java/com/serviceforge/controller/ReservationController.java",
+        "backend/src/main/java/com/serviceforge/service/PartsReservationService.java",
+        "backend/src/main/java/com/serviceforge/dto/BatchReservationRequest.java",
+        "backend/src/main/java/com/serviceforge/dto/BatchReservationLineRequest.java",
+        "backend/src/main/java/com/serviceforge/dto/BatchReservationResponse.java",
+        "backend/src/main/java/com/serviceforge/dto/ReservationLineResult.java",
+        "mcp-server/src/index.ts"
+      ],
+      "notes": [
+        "Batch size limit (20 lines) and within-batch requestId uniqueness added.",
+        "PostgreSQL row-lock concurrency tests added.",
+        "MCP cross-spawn CVE fixed via npm audit fix."
+      ]
+    },
+    {
+      "id": "4-test",
+      "status": "completed",
+      "evidence": [
+        "pipeline/feature2/test-run.txt",
+        "pipeline/feature2/postgres-test-run-final.txt"
+      ],
+      "notes": [
+        "Backend: 57 tests passed, 0 failures (VS Code test discovery).",
+        "MCP: 2 tests passed, 0 failures.",
+        "PostgreSQL concurrency: 100-iteration verification against real row locks."
+      ]
+    },
+    {
+      "id": "5-review",
+      "status": "ship",
+      "evidence": "docs/reviews/EPMINBLJMP-9244-review.md",
+      "notes": [
+        "Fresh Jira retrieval completed 2026-12-09 21:17 IST.",
+        "All 8 Jira ACs verified against implementation and tests.",
+        "Secrets scan clean (Gitleaks 8.30.1).",
+        "Dependency audit clean (npm audit --omit=dev: 0 vulnerabilities).",
+        "All checklist items Pass; final verdict: Ship."
+      ]
+    },
+    {
+      "id": "human-test-and-review-approval",
+      "status": "approved",
+      "approval_date": "2026-12-09"
+    },
+    {
+      "id": "memory-write",
+      "status": "completed",
+      "artifacts": [
+        "pipeline/decisions/feature-2-decisions.md",
+        "pipeline/build-journal.md"
+      ]
+    },
+    {
+      "id": "pull-request",
+      "status": "completed",
+      "pr_number": 3,
+      "pr_url": "https://github.com/vashusaini-wq/ServiceForge1/pull/3",
+      "completion_date": "2026-12-10",
+      "final_commit": "d1606ab",
+      "notes": [
+        "PR #3 updated with all Feature 2 commits.",
+        "Final documentation committed and pushed.",
+        "PR is in clean mergeable state.",
+        "Ready for human merge approval."
+      ]
+    }
+  ],
+  "blocking_items": [],
+  "modified_by_this_run": [
+    "pipeline/designs/feature-2-parts-reservation.md",
+    "backend/src/main/java/com/serviceforge/dto/BatchReservationRequest.java",
+    "backend/src/main/java/com/serviceforge/service/PartsReservationService.java",
+    "backend/src/test/java/com/serviceforge/controller/PartsReservationApiTest.java",
+    "backend/src/test/java/com/serviceforge/service/PartsReservationServiceUnitTest.java",
+    "backend/src/test/java/com/serviceforge/service/PostgresReservationConcurrencyTest.java",
+    "mcp-server/package-lock.json",
+    "pipeline/build-journal.md",
+    "pipeline/decisions/feature-2-decisions.md",
+    "docs/reviews/EPMINBLJMP-9244-review.md",
+    "docs/reviews/feature-2-secrets-scan.txt",
+    "docs/reviews/feature-2-gitleaks.toml",
+    "pipeline/feature2/postgres-test-run-final.txt",
+    "stage/feature-2-pipeline.json"
+  ],
+  "final_status": {
+    "pipeline_complete": true,
+    "review_verdict": "Ship",
+    "jira_story": "EPMINBLJMP-9244",
+    "jira_verified": "2026-12-09 21:17 IST",
+    "tests_passed": true,
+    "secrets_scan_clean": true,
+    "pr_created": true,
+    "pr_number": 3,
+    "pr_state": "open",
+    "pr_mergeable": "clean",
+    "ready_for_merge": true,
+    "completion_date": "2026-12-10"
+  }
+}

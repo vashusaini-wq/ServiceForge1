@@ -28,6 +28,6 @@ return HTTP 409.
 - `backend/.../service/TechnicianAvailabilityService.java`
 - `backend/.../controller/TechnicianController.java`, `JobController.java`
 - `backend/.../model/Technician.java`, `Job.java`, `JobStatus.java`
-- `backend/.../data/MockDataStore.java`
+- `backend/.../data/TechnicianRepository.java`, `JobRepository.java` (current PostgreSQL persistence; replaces the original in-memory store)
 - `backend/src/test/java/com/serviceforge/service/TechnicianAvailabilityServiceTest.java`
 - No `pipeline/rules/*.md` yet — none has been needed until now

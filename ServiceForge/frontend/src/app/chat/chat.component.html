@@ -1,0 +1,31 @@
+<section class="chat-panel" aria-label="ServiceForge chat">
+  <h2>Dispatch chat</h2>
+  <div class="messages" aria-live="polite">
+    <div *ngFor="let item of messages" [class]="'message ' + item.role">
+      <strong>{{ item.role === 'user' ? 'You' : 'ServiceForge' }}</strong>
+      <p>{{ item.text }}</p>
+      <pre *ngIf="item.result">{{ item.result | json }}</pre>
+      <div *ngIf="item.proposal" class="proposal" role="group" aria-label="Reservation confirmation">
+        <h3>Confirm reservation</h3>
+        <dl>
+          <dt>Job</dt><dd>{{ item.proposal.jobId }}</dd>
+          <dt>SKU</dt><dd>{{ item.proposal.sku }}</dd>
+          <dt>Quantity</dt><dd>{{ item.proposal.quantity }}</dd>
+          <dt>Expires</dt><dd>{{ item.proposal.expiresAt | date:'medium' }}</dd>
+        </dl>
+        <button type="button" [disabled]="busy || expiresSoon(item.proposal)"
+                (click)="confirm(item.proposal)">Confirm</button>
+        <button type="button" [disabled]="busy" (click)="cancel(item.proposal)">Cancel</button>
+        <p *ngIf="expiresSoon(item.proposal)" class="expired">This proposal is expired.</p>
+      </div>
+    </div>
+  </div>
+  <p *ngIf="error" class="error" role="alert">{{ error }}</p>
+  <form (ngSubmit)="send()">
+    <label for="chat-message">Message</label>
+    <input id="chat-message" name="message" [(ngModel)]="message"
+           [disabled]="busy" autocomplete="off" maxlength="4000"
+           placeholder="Ask about availability, stock, or a reservation" />
+    <button type="submit" [disabled]="busy || !message.trim()">Send</button>
+  </form>
+</section>

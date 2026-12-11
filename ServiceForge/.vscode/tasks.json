@@ -1,0 +1,34 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Start ServiceForge backend",
+			"type": "shell",
+			"command": "C:\\tools\\apache-maven-3.9.9\\bin\\mvn.cmd",
+			"args": [
+				"-f",
+				"backend\\pom.xml",
+				"spring-boot:run"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Feature 2 QA: run backend suite and capture output",
+			"type": "process",
+			"command": "powershell.exe",
+			"args": [
+				"-NoProfile",
+				"-ExecutionPolicy",
+				"Bypass",
+				"-Command",
+				"$mvn = (Get-Command mvn.cmd -ErrorAction SilentlyContinue).Source; if (-not $mvn) { $cached = Get-ChildItem -Path (Join-Path $env:USERPROFILE '.m2\\wrapper\\dists\\apache-maven-*\\*\\bin\\mvn.cmd') -File -ErrorAction SilentlyContinue | Select-Object -First 1; if ($cached) { $mvn = $cached.FullName } }; if (-not $mvn) { throw 'Install Maven or add mvn.cmd to PATH to run the Feature 2 QA stage.' }; & $mvn -f backend\\pom.xml test 2>&1 | Tee-Object -FilePath pipeline\\feature2\\test-run.txt; exit $LASTEXITCODE"
+			],
+			"options": {
+				"cwd": "${workspaceFolder}"
+			},
+			"group": "test",
+			"problemMatcher": []
+		}
+	]
+}

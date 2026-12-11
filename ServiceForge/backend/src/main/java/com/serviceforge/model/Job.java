@@ -1,15 +1,42 @@
 package com.serviceforge.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 import java.time.LocalDateTime;
 
+@Entity
+@Table(name = "jobs")
 public class Job {
 
-    private final Long id;
-    private final Long technicianId;
-    private final String customerName;
-    private final LocalDateTime startTime;
-    private final LocalDateTime endTime;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "technician_id", nullable = false)
+    private Long technicianId;
+
+    @Column(name = "customer_name", nullable = false)
+    private String customerName;
+
+    @Column(name = "start_time", nullable = false)
+    private LocalDateTime startTime;
+
+    @Column(name = "end_time", nullable = false)
+    private LocalDateTime endTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private JobStatus status;
+
+    protected Job() {
+    }
 
     public Job(Long id, Long technicianId, String customerName,
                LocalDateTime startTime, LocalDateTime endTime, JobStatus status) {

@@ -9,8 +9,8 @@ description: Use whenever writing or modifying backend (Java/Spring Boot) or fro
 
 **Package layout — package by layer, not by feature:**
 ```
-com.serviceforge.model        - plain data classes (Technician, Job, JobStatus, ...)
-com.serviceforge.data         - in-memory mock data stores
+com.serviceforge.model        - JPA entities (Technician, Job, JobStatus, ...)
+com.serviceforge.data         - Spring Data JPA repositories and database initialization
 com.serviceforge.service      - business logic
 com.serviceforge.controller   - REST endpoints
 com.serviceforge.dto          - request/response shapes that aren't raw models
@@ -24,7 +24,7 @@ com.serviceforge.dto          - request/response shapes that aren't raw models
 - Bad input → `400` with an `ApiError` body.
 - Successful creation → `201` with the created resource.
 
-**Mock data, not a database:** there is no JDBC/JPA dependency in this repo, and none should be added without a recorded decision in `pipeline/decisions/`. All state lives in `MockDataStore`, seeded at startup, in-memory only (state resets on restart — this is expected and fine for this repo's purpose).
+**Persistence:** PostgreSQL is the backend source of truth. Use Spring Data repositories and add schema changes as Flyway migrations under `src/main/resources/db/migration/`. Do not use Hibernate schema auto-update or add an in-memory production fallback. Starter records are initialized only when their tables are empty; existing database records must be preserved.
 
 ## Frontend (Angular)
 

@@ -1,0 +1,5 @@
+title = "Feature 2 scan config"
+
+[[allowlists]]
+description = "Jira issue keys, not credentials"
+regexes = ['EPMINBLJMP-9244', 'ETSTCC-13068']

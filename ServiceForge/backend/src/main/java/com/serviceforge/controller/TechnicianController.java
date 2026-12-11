@@ -9,7 +9,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.format.annotation.DateTimeFormat;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -25,6 +28,17 @@ public class TechnicianController {
     @GetMapping
     public ResponseEntity<List<Technician>> getAllTechnicians() {
         return ResponseEntity.ok(availabilityService.getAllTechnicians());
+    }
+
+    @GetMapping("/availability")
+    public ResponseEntity<?> getAvailableTechnicians(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime) {
+        try {
+            return ResponseEntity.ok(availabilityService.findAvailableTechnicians(startTime, endTime));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(new ApiError(exception.getMessage()));
+        }
     }
 
     @GetMapping("/{id}")
