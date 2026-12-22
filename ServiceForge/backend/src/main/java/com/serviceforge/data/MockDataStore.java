@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -22,8 +24,9 @@ import java.util.stream.Collectors;
 public class MockDataStore {
 
     private final List<Technician> technicians = new ArrayList<>();
-    private final List<Job> jobs = new ArrayList<>();
+    private final List<Job> jobs = new CopyOnWriteArrayList<>();
     private final AtomicLong jobIdSequence = new AtomicLong(1);
+    private final ConcurrentHashMap<Long, Object> technicianLocks = new ConcurrentHashMap<>();
 
     @PostConstruct
     public void seed() {
@@ -53,6 +56,10 @@ public class MockDataStore {
         return technicians.stream().filter(t -> t.getId().equals(id)).findFirst();
     }
 
+    public Optional<Job> findJobById(Long jobId) {
+        return jobs.stream().filter(j -> j.getId().equals(jobId)).findFirst();
+    }
+
     public List<Job> getJobsForTechnician(Long technicianId) {
         return jobs.stream()
                 .filter(j -> j.getTechnicianId().equals(technicianId))
@@ -70,5 +77,22 @@ public class MockDataStore {
 
     public Long nextJobId() {
         return jobIdSequence.getAndIncrement();
+    }
+
+    /**
+     * Returns the single lock object for a given technicianId, creating it atomically on first
+     * use (computeIfAbsent). Distinct technicianIds get distinct, independent lock objects, so
+     * bookings for different technicians are never serialized against each other (REQ-009's
+     * no-global-lock constraint, AC-011).
+     *
+     * Kept public, not package-private: MockDataStore is package com.serviceforge.data; its
+     * callers (TechnicianAvailabilityService, JobStatusService) are package com.serviceforge.service
+     * — a different package, so package-private visibility cannot express "service-layer callers
+     * only" here. The returned Object is an internal synchronization monitor — callers must only
+     * synchronize on it for the duration of a MockDataStore read-check-save sequence, must never
+     * hold it across I/O or a blocking call, and must never use it for any other purpose.
+     */
+    public Object lockFor(Long technicianId) {
+        return technicianLocks.computeIfAbsent(technicianId, id -> new Object());
     }
 }

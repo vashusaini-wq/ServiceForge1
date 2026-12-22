@@ -1,6 +1,7 @@
 package com.serviceforge.service;
 
 import com.serviceforge.data.MockDataStore;
+import com.serviceforge.exception.BadRequestException;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Technician;
@@ -54,21 +55,30 @@ public class TechnicianAvailabilityService {
         Technician technician = dataStore.findTechnician(technicianId)
                 .orElseThrow(() -> new IllegalArgumentException("No technician with id " + technicianId));
 
-        List<Job> existingJobs = dataStore.getJobsForTechnician(technicianId);
-
-        LocalDateTime newReservedEnd = endTime.plusMinutes(TRAVEL_BUFFER_MINUTES);
-        boolean hasConflict = existingJobs.stream().anyMatch(existing -> {
-            LocalDateTime existingReservedEnd = existing.getEndTime().plusMinutes(TRAVEL_BUFFER_MINUTES);
-            return existing.getStartTime().isBefore(newReservedEnd)
-                    && startTime.isBefore(existingReservedEnd);
-        });
-
-        if (hasConflict) {
-            throw new IllegalStateException(
-                    "Technician " + technician.getName() + " already has a job at " + startTime);
+        // Note: this guard only runs on non-null startTime/endTime — a null value is already
+        // rejected with 400 upstream by @Valid on BookJobRequest before bookJob() is ever invoked
+        // (AC-013). Do not assume this guard is the only line defending AC-013's null-handling case.
+        if (!endTime.isAfter(startTime)) {
+            throw new BadRequestException("endTime must be strictly after startTime");
         }
 
-        Job job = new Job(dataStore.nextJobId(), technicianId, customerName, startTime, endTime, JobStatus.SCHEDULED);
-        return dataStore.save(job);
+        synchronized (dataStore.lockFor(technicianId)) {
+            List<Job> existingJobs = dataStore.getJobsForTechnician(technicianId);
+
+            LocalDateTime newReservedEnd = endTime.plusMinutes(TRAVEL_BUFFER_MINUTES);
+            boolean hasConflict = existingJobs.stream().anyMatch(existing -> {
+                LocalDateTime existingReservedEnd = existing.getEndTime().plusMinutes(TRAVEL_BUFFER_MINUTES);
+                return existing.getStartTime().isBefore(newReservedEnd)
+                        && startTime.isBefore(existingReservedEnd);
+            });
+
+            if (hasConflict) {
+                throw new IllegalStateException(
+                        "Technician " + technician.getName() + " already has a job at " + startTime);
+            }
+
+            Job job = new Job(dataStore.nextJobId(), technicianId, customerName, startTime, endTime, JobStatus.SCHEDULED);
+            return dataStore.save(job);
+        }
     }
 }
